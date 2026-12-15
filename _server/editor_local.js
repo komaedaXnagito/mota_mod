@@ -1,4 +1,24 @@
-// 仅在 file: 入口调用。入口自带界面和 Monaco，工程提供引擎、素材、表格及配套的积木语法。
+// 与 fs.readdir('project') 使用相同的只读请求。静态站也可能返回 200 和一段 HTML。
+async function hasWorkshopServer() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+        const response = await fetch('/listFile', {
+            method: 'POST', body: 'name=project', cache: 'no-store',
+            redirect: 'error', signal: controller.signal
+        });
+        if (!response.ok) return false;
+        const names = await response.json();
+        return Array.isArray(names) && names.includes('data.js') && names.includes('maps.js');
+    } catch {
+        return false;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// 本地模式下入口自带界面和 Monaco，工程提供引擎、素材、表格及配套的积木语法。
 async function openWorkshopDirectory(bootstrapPath, icon, fail) {
     'use strict';
     const $ = id => document.getElementById(id);
@@ -18,7 +38,9 @@ async function openWorkshopDirectory(bootstrapPath, icon, fail) {
     }
     if (!window.isSecureContext || typeof window.showDirectoryPicker !== 'function') {
         open.hidden = true;
-        tell('当前浏览器不支持本地目录读写。请改用桌面版 Chrome 或 Edge，或运行启动服务后通过 HTTP 打开。', true);
+        tell(!window.isSecureContext
+            ? '未检测到魔塔服务。浏览器限制了此地址的本地目录访问，请使用 HTTPS、localhost 或双击本地的 editor-modern.html。'
+            : '当前浏览器不支持本地目录读写。请改用桌面版 Chrome 或 Edge，或通过魔塔启动服务打开。', true);
         return null;
     }
 
@@ -191,14 +213,14 @@ async function readWorkshopProject(root, template) {
     return {files, helpers, hasModernConfig};
 }
 
-// file: 页面无法用普通 XHR 读取兄弟文件。只在本地窗口中把已授权的工程路径映射为 Blob URL。
+// 本地模式下把所选工程的路径映射为 Blob URL，避免从静态站加载同名素材。
 // 经典脚本仍由浏览器正常执行，保留 onload 顺序、脚本文件名和插件报错行号。
 function installWorkshopFiles(win, root, catalog, onFailure) {
     const files = new Map(catalog.files), urls = new Map();
     const base = new URL('.', location.href).href;
     const doc = win.document;
     function pathOf(value, from = base) {
-        if (typeof value !== 'string' || /^(?:blob:|data:|https?:|\/\/|#)/i.test(value)) return '';
+        if (typeof value !== 'string' || /^(?:blob:|data:|\/\/|#)/i.test(value)) return '';
         try {
             const url = new URL(value.replace(/^\/(project|libs|extensions|_server)\//, '$1/'), from);
             return url.href.startsWith(base) ? decodeURIComponent(url.href.slice(base.length).split(/[?#]/)[0]) : '';

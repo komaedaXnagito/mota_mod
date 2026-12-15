@@ -1599,9 +1599,11 @@ async function serverTemplate() {
 }
 
 // 两种入口共用相同的编辑器和 DOM，只有本地模式使用目录句柄。
+let localMode = false;
 async function boot() {
     let local;
-    if(location.protocol==='file:') {
+    localMode = !(await hasWorkshopServer());
+    if(localMode) {
         local=await openWorkshopDirectory('_server/monaco/local_boot.js', icon, fail);
         if(!local) return;
     }
@@ -1666,7 +1668,7 @@ function fail(error) {
     console.error(error);
     $('loading').classList.add('error');
     $('loading').textContent=error.message;
-    if(location.protocol==='file:') {
+    if(localMode) {
         $('loading').classList.remove('local');
         $('loading').insertAdjacentHTML('beforeend','<a href="">重新选择本地工程</a>');
     } else $('loading').insertAdjacentHTML('beforeend','<a href="editor.html">打开原版编辑器</a>');

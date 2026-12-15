@@ -11,8 +11,12 @@
 
 通过服务打开
 浏览器不支持目录授权时也可使用此方式。请将 editor-modern.html 和整个 editor-modern 文件夹一起复制到工程根目录，与 editor.html 同级。
-运行工程原来的启动服务，把原编辑器地址最后的 editor.html 换成 editor-modern.html，例如 http://127.0.0.1:1055/editor-modern.html，端口以本机为准。HTTP 和 HTTPS 地址沿用服务读写，无需选择文件夹。
+运行工程原来的启动服务，把原编辑器地址最后的 editor.html 换成 editor-modern.html，例如 http://127.0.0.1:1055/editor-modern.html，端口以本机为准。检测到魔塔工程后，编辑器直接使用服务读写，无需选择文件夹。
 原版仍可通过启动服务打开 editor.html。请避免多个窗口同时修改同一个工程。
+
+通过静态网站打开
+将 editor-modern.html 和整个 editor-modern 文件夹放在同一目录。通过 HTTP 或 HTTPS 打开时，编辑器会请求 /listFile 列出 project 目录。只有返回的文件列表同时包含 data.js 和 maps.js，才使用服务端模式。请求失败、超过 2 秒或列表不匹配时，自动进入本地模式。双击本地文件时跳过检测。
+本地目录授权需要支持该功能的浏览器和安全环境。静态网站请使用 HTTPS，本机测试可用 localhost 或 127.0.0.1。如果启动服务还没准备好，等服务就绪后刷新页面即可重新检测。
 
 升级与移除
 升级时请同时更新入口和文件夹，这一版新增了本地启动脚本和界面素材。已有的 editor-modern/config.json 保存了个人设置，复制时可跳过这个文件。
