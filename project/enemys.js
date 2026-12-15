@@ -1,6 +1,6 @@
 var enemys_fcae963b_31c9_42b4_b48c_bb48d09f3f80 = 
 {
-	"greenSlime": {"name":"绿色史来姆","hp":35,"atk":18,"def":1,"money":1,"experience":0,"special":0},
+	"greenSlime": {"name":"绿色史来姆","hp":35,"atk":18,"def":50,"money":15,"experience":0,"special":0},
 	"redSlime": {"name":"红色史来姆","hp":45,"atk":20,"def":2,"money":2,"experience":0,"special":0},
 	"blackSlime": {"name":"大史来姆","hp":130,"atk":60,"def":3,"money":8,"experience":0,"special":0},
 	"slimelord": {"name":"史来姆王","hp":360,"atk":310,"def":20,"money":40,"experience":0,"special":0},

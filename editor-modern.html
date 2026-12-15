@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="_server/thirdparty/awesomplete.css">
 <link rel="stylesheet" id="color_css">
 <link rel="stylesheet" href="_server/monaco/monaco.css">
+<link rel="stylesheet" href="_server/css/editor_play.css">
 <style>
 :root {
     color-scheme:dark;
@@ -460,7 +461,7 @@ body {
 #loading:before {content:"";width:26px;height:26px;border:3px solid var(--edge);border-top-color:var(--accent);border-radius:50%;margin:auto;animation:spin .8s linear infinite}
 #loading.error:before {display:none}
 #loading a {color:var(--accent)}
-#loading.local {background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0 / 20px 20px,var(--board)}
+#loading.local {background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0 / 20px 20px,var(--board);overflow:auto;place-content:safe center}
 #loading.local:before {display:none}
 #localStart {box-sizing:border-box;width:min(442px,92vw);text-align:left;border-radius:17px;padding:32px;
     color:var(--secondary);background:var(--surface);border:1px solid var(--edge);box-shadow:var(--shade)}
@@ -479,11 +480,59 @@ body {
 #localStart button:disabled {opacity:.58;cursor:wait}
 #localStart button span {max-width:65%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #localStart footer {font-size:12px;color:var(--muted);margin-top:18px}
+#localStart #workshopDownload {margin-top:18px;border-top:1px solid var(--edge);padding-top:8px}
+#localStart #downloadWorkshop {border-color:var(--stroke);background:var(--wash);color:var(--accent)}
+#downloadStatus {font-size:12px;color:var(--muted);overflow-wrap:anywhere;line-height:1.6}
+#downloadStatus.problem {color:var(--error)}
+#localStart #downloadStatus {text-align:center;margin-top:7px}
+.statusbar #workshopDownload {display:flex;min-width:0;gap:7px;align-items:center;margin-left:auto}
+.statusbar #downloadWorkshop {font-size:12px;color:var(--secondary);min-height:24px;padding:0 5px}
+.statusbar #downloadStatus {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.statusbar #downloadStatus[data-state=idle] {display:none}
+@media (max-width:760px) {
+    .statusbar #downloadWorkshop span {display:none}
+    .statusbar #downloadStatus {max-width:34vw}
+}
 #localMessage:not(:empty) {margin-top:16px;color:var(--accent);overflow-wrap:anywhere}
 #localMessage.problem {color:var(--error)}
 @keyframes spin{to{transform:rotate(360deg)}}
 #hint {position:fixed;pointer-events:none;z-index:3500;padding:6px 10px;max-width:min(480px,88vw);background:var(--raised);
     border:1px solid var(--edge);border-radius:6px;box-shadow:var(--shade);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#saveConflict {width:min(1020px,94vw);max-height:91vh;box-sizing:border-box;padding:0;color:var(--text);
+    background:var(--surface);border:1px solid var(--edge);border-radius:14px;box-shadow:var(--shade)}
+#saveConflict::backdrop {background:#060912a6;backdrop-filter:blur(3px)}
+#saveConflict header,#saveConflict footer,#saveConflict .revisionTitle,.conflictField {display:flex;align-items:center;gap:10px}
+#saveConflict header {padding:18px 21px 0}
+#saveConflict h2 {margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+#saveConflict h2 svg {color:#efa63e}
+#saveConflict p {margin:10px 21px 15px;color:var(--secondary);font-size:13px}
+#saveConflict :is(button,select) {padding:6px 11px;font:inherit;border:1px solid var(--edge);cursor:pointer;
+    border-radius:6px;color:var(--text);background:var(--raised)}
+#saveConflict :is(button,select):hover {border-color:var(--stroke)}
+#saveConflict :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#saveConflict header button {margin-left:auto;border:0;background:none;padding:4px}
+.conflictField {padding:0 21px 14px;font-size:13px;color:var(--secondary);flex-wrap:wrap}
+#conflictFile {font:13px var(--mono);overflow-wrap:anywhere;color:var(--text)}
+#conflictKey {min-width:0;max-width:100%;flex:1}
+#saveConflict .revisions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 21px}
+#saveConflict .revisionTitle {justify-content:space-between;margin:0 0 7px;font-size:13px}
+#saveConflict .revisionTitle button {font-size:12px;padding:3px 8px}
+#saveConflict pre {margin:0;max-height:44vh;min-height:6em;overflow:auto;scrollbar-width:thin;background:var(--field);
+    border:1px solid var(--edge);border-radius:8px;padding:12px;tab-size:4;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#saveConflict mark {background:#f2ac3738;color:inherit}
+#conflictLocal mark {background:#4ed4ad38}
+#saveConflict footer {justify-content:flex-end;flex-wrap:wrap;padding:16px 21px 19px}
+#saveConflict #conflictApply {background:var(--fill);color:#0c2b24;font-weight:600}
+#fileSaveNotice {position:fixed;inset:auto 16px calc(var(--foot) + 13px) auto;z-index:3400;max-width:min(520px,90vw);
+    display:flex;gap:9px;align-items:center;color:var(--text);font-size:13px;border:1px solid var(--stroke);
+    border-radius:8px;background:var(--surface);box-shadow:var(--shade);padding:10px 14px;overflow-wrap:anywhere}
+#fileSaveNotice.problem {border-color:var(--error)}
+#fileSaveNotice button {background:transparent;color:var(--muted);border:0;cursor:pointer}
+@media (max-width:680px) {
+    #saveConflict .revisions {grid-template-columns:minmax(0,1fr)}
+    #saveConflict pre {max-height:21vh;min-height:2em}
+    #conflictFile {width:100%}
+}
 .studio.focus {grid-template-columns:0 1fr 0}
 .studio.focus .rail,.studio.focus #right {visibility:hidden}
 #railToggle,#assetToggle,#closeFloors,#closeAssets {display:none}
@@ -1238,7 +1287,15 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
             <button id="openDoc" class="square" data-icon="help" title="帮助文档"></button>
             <button id="theme" class="square" data-icon="sun" title="切换明暗主题"></button>
             <i class="sep"></i>
-            <a href="./index.html" target="_blank" rel="noopener" class="action" data-icon="play" title="新窗口试玩已保存的游戏">试玩</a>
+            <div id="playActions">
+                <button id="playToggle" class="action" data-icon="play" title="从编辑楼层实时试玩 (F6)" aria-controls="playDock" aria-expanded="false">试玩</button>
+                <button id="playMore" data-icon="down" title="更多试玩方式" popovertarget="playMenu"></button>
+                <div id="playMenu" popover>
+                    <button id="playHere" data-icon="target">从编辑楼层重开</button>
+                    <button id="playTitle" data-icon="history">从标题画面开始</button>
+                    <a id="playExternal" href="./index.html" target="_blank" rel="noopener" data-icon="external">新窗口试玩已保存的游戏</a>
+                </div>
+            </div>
             <button id="saveFloor" class="action primary" data-icon="save" title="保存地图 (Ctrl+S)">保存地图</button>
         </div>
     </header>
@@ -1308,6 +1365,58 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
             </div>
         </div>
     </main>
+    <section id="playDock" hidden aria-label="实时试玩">
+        <div id="playResize" title="拖动调整试玩宽度，双击还原"></div>
+        <header>
+            <strong>实时试玩</strong>
+            <button id="playLocate" data-icon="target" title="在编辑地图上定位勇士" disabled><span></span></button>
+            <div class="end">
+                <button id="playRestart" data-icon="history" title="从编辑楼层重开，重置试玩进度">重开</button>
+                <button id="playHide" class="square" data-icon="minus" title="收起并保留试玩进度"></button>
+                <button id="playStop" class="square" data-icon="close" title="结束试玩并清空临时进度"></button>
+            </div>
+        </header>
+        <div id="playView"><div id="playLoading" role="status"></div></div>
+        <div id="playStrip">
+            <button id="playSync" aria-pressed="true" title="开关地图自动同步。暂停时保留修改，恢复后一起同步">自动同步</button>
+            <span id="playSyncState" role="status" aria-atomic="true"></span>
+            <span id="playMessage" role="status"></span>
+            <button id="playCancel" hidden title="取消排队的调试操作">取消</button>
+            <button id="playFocus" data-icon="keyboard" title="在游戏与编辑器间切换键盘焦点 (F6)">F6</button>
+        </div>
+        <div id="playTabs" role="group" aria-label="调试面板">
+            <button data-debug="playHero" aria-pressed="true" data-icon="person">勇士</button>
+            <button data-debug="playItems" aria-pressed="false" data-icon="box">道具</button>
+            <button data-debug="playFlags" aria-pressed="false" data-icon="flag">变量</button>
+        </div>
+        <div id="playWaiting" class="blank">进入游戏后可调整本局数据</div>
+        <div id="playHero" class="debugPage scroll" hidden>
+            <div id="playStats"></div>
+            <div id="playDebuffs"></div>
+            <details id="playExtra"><summary>更多属性</summary><div id="playExtraStats"></div></details>
+        </div>
+        <div id="playItems" class="debugPage" hidden>
+            <div class="playForm">
+                <input type="search" id="playQuery" placeholder="搜索道具名称或 ID" aria-label="搜索道具" autocomplete="off">
+                <select id="playFilter" aria-label="道具分类">
+                    <option value="">全部道具</option><option value="owned">已持有</option><option value="tools">消耗道具</option>
+                    <option value="constants">永久道具</option><option value="equips">装备</option><option value="items">即捡即用</option>
+                </select>
+            </div>
+            <div id="playInventory" class="scroll"></div>
+        </div>
+        <div id="playFlags" class="debugPage" hidden>
+            <form id="playSetFlag" class="playForm">
+                <input id="playFlagName" aria-label="变量名" placeholder="变量名" required autocomplete="off">
+                <select id="playFlagType" aria-label="值类型"><option value="number">数字</option><option value="string">文本</option><option value="boolean">布尔</option></select>
+                <input id="playFlagValue" aria-label="变量值" placeholder="值" value="1" autocomplete="off">
+                <select id="playFlagBool" hidden aria-label="布尔值"><option>true</option><option>false</option></select>
+                <button type="submit">设置</button>
+            </form>
+            <div id="playVariables" class="scroll"></div>
+        </div>
+        <footer>调试数据仅本局有效<span>Alt + 单击地图传送勇士</span></footer>
+    </section>
     <aside id="assets" class="rail">
         <div class="railHead"><strong>素材库</strong>
             <div class="end">
@@ -1336,6 +1445,10 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
         <span id="project" data-icon="folder"><span id="projectName"></span></span><i class="sep"></i>
         <span id="saveState">已保存</span><i class="sep"></i>
         <button id="issueCount" aria-controls="pluginIssue" hidden></button><span id="notice" role="status"></span>
+        <div id="workshopDownload" hidden>
+            <button type="button" id="downloadWorkshop" data-icon="download" title="下载新版编辑器 ZIP"><span>下载编辑器</span></button>
+            <div id="downloadStatus" role="status" data-state="idle">解压后可离线使用，不含游戏工程和存档</div>
+        </div>
         <span id="coords" data-icon="target"><span> X — &nbsp; Y — </span></span>
         <i class="sep"></i><a href="editor.html" data-icon="external" target="_blank" rel="noopener">原版编辑器</a>
     </footer>
@@ -1379,6 +1492,28 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
     </div>
     <div id="panels"></div>
 </section>
+<aside id="fileSaveNotice" hidden><span role="status"></span><button data-icon="close" title="关闭保存提示"></button></aside>
+<dialog id="saveConflict" aria-labelledby="conflictHeading" aria-describedby="conflictExplain">
+    <header>
+        <h2 id="conflictHeading" data-icon="warning">同一处内容有不同修改</h2>
+        <button id="conflictClose" data-icon="close" title="返回编辑"></button>
+    </header>
+    <p id="conflictExplain">文件已在别处更新，本次保存已暂停。对比下方内容后，可返回编辑或用本页内容覆盖冲突项。文件中其他修改会保留。</p>
+    <div class="conflictField">
+        <code id="conflictFile"></code>
+        <select id="conflictKey" aria-label="选择冲突位置"></select>
+    </div>
+    <div class="revisions">
+        <section><div class="revisionTitle"><strong>文件中的最新内容</strong><button data-copy="conflictDisk">复制</button></div>
+            <pre id="conflictDisk" tabindex="0"></pre></section>
+        <section><div class="revisionTitle"><strong>本页准备保存的内容</strong><button data-copy="conflictLocal">复制</button></div>
+            <pre id="conflictLocal" tabindex="0"></pre></section>
+    </div>
+    <footer>
+        <button id="conflictCancel" autofocus>返回编辑</button>
+        <button id="conflictApply">使用本页内容并保存</button>
+    </footer>
+</dialog>
 <dialog id="towerHelpBox" aria-labelledby="towerHelpTitle">
     <div class="sheetHead">
         <h2 id="towerHelpTitle"></h2>
@@ -1451,6 +1586,8 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
         <dt>全塔属性 / 脚本 / 追加素材</dt><dd>B / N / M</dd>
         <dt>存入快捷图块 / 取用</dt><dd>Alt + 0–9 / 0–9</dd>
         <dt>关闭面板或取消绘制</dt><dd>Esc</dd>
+        <dt>实时试玩 / 切换游戏与编辑焦点</dt><dd>F6</dd>
+        <dt>从此点试玩 / 传送勇士</dt><dd>Alt + 单击地图</dd>
     </dl>
 </dialog>
 <div id="storage" hidden></div>
@@ -1469,7 +1606,17 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <script src="_server/editor_block_selection.js"></script>
 <script src="_server/editor_map_selection.js"></script>
 <script src="_server/editor_local_fs.js"></script>
+<script src="_server/editor_zip.js"></script>
+<script src="_server/editor_download.js"></script>
 <script src="_server/editor_local.js"></script>
+<script src="_server/thirdparty/acorn8.js"></script>
+<script src="_server/editor_merge.js"></script>
+<script src="_server/editor_write_guard.js"></script>
+<script src="_server/editor_project_saves.js"></script>
+<script src="_server/editor_play_runtime.js"></script>
+<script src="_server/editor_play_map.js"></script>
+<script src="_server/editor_play_state.js"></script>
+<script src="_server/editor_play.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1489,6 +1636,8 @@ const paths = {
     person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1Z',
     bars:'M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z',
     check:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+    warning:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v6m0 4v.1',
+    clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
     map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
     tune:'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h10m4 0h2M13 4v4h4V4zM7 10v4h4v-4zM14 16v4h4v-4z',
     bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
@@ -1521,6 +1670,7 @@ const paths = {
     expand:'M9 3H3v6M3 3l7 7M15 3h6v6m0-6-7 7M3 15v6h6m-6 0 7-7m11 1v6h-6m6 0-7-7',
     scan:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M3 12h18',
     upload:'M4 15v4q0 2 2 2h12q2 0 2-2v-4M12 16V3m-5 5 5-5 5 5',
+    download:'M4 15v4q0 2 2 2h12q2 0 2-2v-4M12 3v13m-5-5 5 5 5-5',
     star:'M12 2.5 15 9l7 .9-5.1 5 1.3 7-6.2-3.5-6.2 3.5 1.3-7-5.1-5 7-.9z',
     external:'M13 4h7v7m0-7-10 10M9 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-4'
 };
@@ -1592,19 +1742,26 @@ $('locateIssue').onclick=()=>{
     $('pluginIssue').hidden=true;
 };
 
+const workshopBoot='_server/monaco/local_boot.js';
+const workshopRoot=workshopBoot.split('monaco/')[0];
 async function serverTemplate() {
-    const res=await fetch('./editor.html',{cache:'no-cache'});
-    if (!res.ok) throw Error('无法读取 editor.html');
-    return {template:await res.text(),helpers:'_server/monaco/'};
+    const original=await fetch('./editor.html',{cache:'no-cache'});
+    if (!original.ok) throw Error('无法读取工程原有的 editor.html');
+    const page=await original.text();
+    if(workshopRoot==='_server/') return {template:page,helpers:'_server/monaco/'};
+    const res=await fetch('./editor-modern/template.html',{cache:'no-cache'});
+    if (!res.ok) throw Error('无法读取 editor-modern/template.html，请检查安装目录');
+    return {template:await res.text(),helpers:page.includes('_server/monaco/beautify.min.js')?'_server/monaco/':'_server/CodeMirror/'};
 }
 
 // 两种入口共用相同的编辑器和 DOM，只有本地模式使用目录句柄。
 let localMode = false;
 async function boot() {
     let local;
+    installWorkshopDownload(workshopRoot);
     localMode = !(await hasWorkshopServer());
     if(localMode) {
-        local=await openWorkshopDirectory('_server/monaco/local_boot.js', icon, fail);
+        local=await openWorkshopDirectory(workshopBoot, icon, fail);
         if(!local) return;
     }
     const {template,helpers}=local || await serverTemplate();
@@ -1644,6 +1801,7 @@ async function boot() {
         if(container===$('blocklyDiv') || container==='blocklyDiv') {
             Blockly.inject=inject;
             options={...options,renderer:'mota'};
+            if(local) options.media=workshopRoot+'blockly/media/';
         }
         return inject.call(this,container,options);
     };
@@ -1656,7 +1814,9 @@ async function boot() {
             editor.mode_listen();
             editor.mobile_listen();
             theme(document.documentElement.classList.contains('light'));
-            start();
+            const saves=installWorkshopSaves();
+            start(saves);
+            installWorkshopPlay({local, tiles, drawTile, icon, changeFloor, dirty, getPanel:()=>activePanel});
             $('loading').hidden=true;
             if(local) local.ready(status);
             if(issues.length) showIssue(issueIndex);
@@ -3165,8 +3325,15 @@ function propertyPanels() {
                     done(err);
                 });
             } else {
+                const entries=events_c12a15a8_c380_4b28_8144_256cba95f760.commonEvent;
+                const previous=entries[key];
                 const action=[remove?'delete':'add',"['"+key+"']",remove?undefined:[]];
-                editor.file.editCommonEvent([action],result=>done(result[result.length-1]));
+                editor.file.editCommonEvent([action],result=>{
+                    const err=result.at(-1);
+                    if(err&&remove) entries[key]=previous;
+                    if(err&&!remove) delete entries[key];
+                    done(err);
+                });
             }
         };
     }
@@ -3822,6 +3989,7 @@ function refreshFloors(preferredId,keepPanel=false) {
     else syncFloor();
     if(!keepPanel && activePanel) closePanel();
     locateFloor();
+    editor.drawEventBlock();
 }
 function floors() {
     const list=$('floorList');
@@ -4965,7 +5133,7 @@ function openSearchResult(hit,term,dialog) {
         control.animate([{outline:'2px solid var(--accent)'},{outline:'2px solid transparent'}],1800);
     } else if(hit.field) forms.locateResult(hit,term);
 }
-function start() {
+function start(saves) {
     $('projectName').textContent=core.firstData.title;
     forms.initBlocks();
     organizeTools();
@@ -4976,7 +5144,7 @@ function start() {
     const recordStroke=mapHistory();
     interactions();
     trackChanges(recordStroke);
-    installLiveFloors({refreshFloors,status,dirty});
+    installLiveFloors({refreshFloors,status,dirty,rememberFloor:saves.rememberFloor});
     installLiveAssets({refreshAssets,status});
     installLiveTables();
     installBatchItems({tiles,drawTile,status,labels:forms.searchMeta.sideLabels,refresh:table=>{

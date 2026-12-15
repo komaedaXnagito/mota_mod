@@ -26,6 +26,7 @@ async function openWorkshopDirectory(bootstrapPath, icon, fail) {
     studio.inert = true;
     loading.classList.add('local');
     loading.replaceChildren($('localWelcome').content.cloneNode(true));
+    $('localMessage').after($('workshopDownload'));
     const brand = document.querySelector('.brand').cloneNode(true);
     brand.insertAdjacentHTML('beforeend', '<small>本地模式</small>');
     $('localStart').prepend(brand);
@@ -108,13 +109,14 @@ async function openWorkshopDirectory(bootstrapPath, icon, fail) {
         recent.onclick = () => choose(last);
     });
 
+    $('coords').before($('workshopDownload'));
     loading.classList.remove('local');
     loading.textContent = '正在载入 ' + root.name + '…';
     const session = installWorkshopFiles(window, root, catalog, error => {
         if (!loading.hidden && !loading.classList.contains('error')) fail(error);
     });
     return {
-        template, helpers:catalog.helpers,
+        template, helpers:catalog.helpers, session,
         connect() {
             const workerUrl = URL.createObjectURL(new Blob([worker], {type:'text/javascript'}));
             window.MonacoEnvironment.getWorker = (_, name) => new Worker(workerUrl, {name});
@@ -131,7 +133,7 @@ async function openWorkshopDirectory(bootstrapPath, icon, fail) {
         ready(status) {
             lastProject(root).catch(() => {});
             studio.inert = false;
-            const play = studio.querySelector('a[data-icon="play"]');
+            const play = $('playExternal');
             play.href = '#play';
             play.removeAttribute('target');
             play.onclick = event => {
@@ -400,6 +402,42 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         }).observe(materials, {subtree:true, childList:true});
     }
 
+    // 弹窗和内嵌试玩都从编辑器的最新文件索引装载，Blob URL 由各自的游戏窗口持有。
+    async function previewPage(game, onFailure) {
+        await fs.whenIdle();
+        // 其他工坊页面可能更新了脚本。之前缓存的 File 在文件被改写后会失效。
+        const previewFiles = new Map(files);
+        const paths = [];
+        for (const dir of ['project', 'project/floors']) {
+            const names = await new Promise((resolve, reject) =>
+                fs.readdir(dir, (err, list) => err ? reject(Error(err)) : resolve(list)));
+            for (const name of names) if (name.endsWith('.js')) paths.push(dir + '/' + name);
+        }
+        async function refresh() {
+            while (paths.length) {
+                const path = paths.pop();
+                previewFiles.set(path, await fs.getFile(path));
+            }
+        }
+        await Promise.all(Array.from({length:12}, refresh));
+        const source = await (await fs.getFile('index.html')).text();
+        const html = new DOMParser().parseFromString(source, 'text/html');
+        const runtime = installWorkshopFiles(game, root, {files:previewFiles}, onFailure);
+        for (const link of html.querySelectorAll('link[rel="stylesheet"]')) {
+            const path = pathOf(link.getAttribute('href'));
+            if (!path || !files.has(path)) continue;
+            const css = await files.get(path).text();
+            const style = html.createElement('style');
+            style.textContent = css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (all, _, url) => {
+                const mapped = runtime.urlFor(url, new URL(path, base).href);
+                return mapped === url ? all : 'url("' + mapped + '")';
+            });
+            link.replaceWith(style);
+        }
+        for (const el of html.querySelectorAll('[src]')) el.setAttribute('src', runtime.urlFor(el.getAttribute('src')));
+        return html;
+    }
+
     async function preview() {
         const game = window.open('about:blank', '_blank');
         if (!game) throw Error('请允许浏览器打开试玩窗口。');
@@ -407,26 +445,11 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         const target = game.document;
         target.title = '正在载入 ' + root.name;
         try {
-            await fs.whenIdle();
-            const source = await (await fs.getFile('index.html')).text();
-            const html = new DOMParser().parseFromString(source, 'text/html');
             target.open();
-            const runtime = installWorkshopFiles(game, root, {files}, err => {
+            const html = await previewPage(game, err => {
                 target.title = '试玩加载失败';
                 game.console.error(err);
             });
-            for (const link of html.querySelectorAll('link[rel="stylesheet"]')) {
-                const path = pathOf(link.getAttribute('href'));
-                if (!path || !files.has(path)) continue;
-                const css = await files.get(path).text();
-                const style = html.createElement('style');
-                style.textContent = css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (all, _, url) => {
-                    const mapped = runtime.urlFor(url, new URL(path, base).href);
-                    return mapped === url ? all : 'url("' + mapped + '")';
-                });
-                link.replaceWith(style);
-            }
-            for (const el of html.querySelectorAll('[src]')) el.setAttribute('src', runtime.urlFor(el.getAttribute('src')));
             target.write('<!DOCTYPE html>\n' + html.documentElement.outerHTML);
             target.close();
         } catch (error) {
@@ -434,5 +457,5 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
             throw error;
         }
     }
-    return {urlFor, preview, watchMaterials};
+    return {urlFor, preview, previewPage, watchMaterials};
 }

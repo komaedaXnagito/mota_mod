@@ -80,7 +80,11 @@ function installLiveFloors(hooks) {
                     reject(Error('无法加载楼层 ' + id + '，请检查文件和 floorId'));
                     return;
                 }
-                try { resolve(JSON.parse(JSON.stringify(floor, editor.game.replacerWithoutRecord))); }
+                try {
+                    const loaded = JSON.parse(JSON.stringify(floor, editor.game.replacerWithoutRecord));
+                    hooks.rememberFloor(loaded);
+                    resolve(loaded);
+                }
                 catch (error) { reject(error); }
             };
             document.head.append(script);

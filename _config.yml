@@ -13,4 +13,4 @@ exclude:
   - _server/img_md
   - _server/README.md
   - _server/refactoring.md
-  - _server/modern_install.txt
+  - "*.zip"

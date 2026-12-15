@@ -1,0 +1,102 @@
+{
+  "assets": [
+    "thirdparty/awesomplete.css",
+    "thirdparty/LICENSE.md",
+    "thirdparty/acorn8.js",
+    "thirdparty/LICENSE.acorn8.txt",
+    "blockly/LICENSE",
+    "blockly/NOTICE.md",
+    "blockly/media/1x1.gif",
+    "blockly/media/click.mp3",
+    "blockly/media/click.ogg",
+    "blockly/media/click.wav",
+    "blockly/media/delete.mp3",
+    "blockly/media/delete.ogg",
+    "blockly/media/delete.wav",
+    "blockly/media/disconnect.mp3",
+    "blockly/media/disconnect.ogg",
+    "blockly/media/disconnect.wav",
+    "blockly/media/dropdown-arrow.svg",
+    "blockly/media/handclosed.cur",
+    "blockly/media/handdelete.cur",
+    "blockly/media/handopen.cur",
+    "blockly/media/pilcrow.png",
+    "blockly/media/quote0.png",
+    "blockly/media/quote1.png",
+    "blockly/media/sprites.png",
+    "blockly/media/sprites.svg",
+    "blockly/media/sprites_white.png",
+    "monaco/LICENSE",
+    "monaco/LICENSE.monaco",
+    "monaco/ThirdPartyNotices.txt",
+    "monaco/defs.js",
+    "monaco/doc_comment.js",
+    "monaco/editor.worker.js",
+    "monaco/monaco.css",
+    "monaco/monaco.js"
+  ],
+  "sources": [
+    "editor.js",
+    "editor_blockly.js",
+    "editor_mappanel.js",
+    "editor_monaco.js",
+    "editor_multi.js",
+    "blockly/mota_renderer.js",
+    "css/editor.css",
+    "css/editor_color.css",
+    "css/editor_color_dark.css",
+    "css/editor_play.css"
+  ],
+  "notices": {
+    "thirdparty/LICENSE.md": "/*  jsColor  */\r\n\r\nThe MIT License (MIT)\r\n\r\nCopyright (c) 2014 Peter Dematté\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy\r\nof this software and associated documentation files (the \"Software\"), to deal\r\nin the Software without restriction, including without limitation the rights\r\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\ncopies of the Software, and to permit persons to whom the Software is\r\nfurnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in\r\nall copies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\r\nTHE SOFTWARE.\r\n\r\n/*  awesomplete  */\r\n\r\nThe MIT License (MIT)\r\n\r\nCopyright (c) 2015 Lea Verou\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy\r\nof this software and associated documentation files (the \"Software\"), to deal\r\nin the Software without restriction, including without limitation the rights\r\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\ncopies of the Software, and to permit persons to whom the Software is\r\nfurnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all\r\ncopies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\r\nSOFTWARE.\r\n\r\n\r\n/*  caret-position  */\r\n\r\nThe MIT License (MIT)\r\n\r\nCopyright (c) 2015 Jonathan Ong me@jongleberry.com\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\r\n",
+    "blockly/NOTICE.md": "# NOTICE\r\nfiles \r\n`blockly_compressed.js`\r\n`blocks_compressed.js`\r\n`javascript_compressed.js`\r\n`zh-hans.js`\r\n`media/*` \r\ncopyed from  \r\nhttps://github.com/google/blockly.git\r\n\r\n`Converter.bundle.min.js`  \r\ncopyed from  \r\nhttps://github.com/zhaouv/antlr-blockly.git"
+  },
+  "patches": {
+    "editor.js": [
+      [
+        "editor.config = new editor_config();",
+        "editor.config = new editor_config();\n    editor.config.address = 'editor-modern/config.json';"
+      ],
+      [
+        "_server/css/",
+        "editor-modern/css/"
+      ]
+    ],
+    "editor_mappanel.js": [
+      [
+        "_server/css/",
+        "editor-modern/css/"
+      ]
+    ],
+    "editor_monaco.js": [
+      [
+        "_server/monaco/editor.worker.js",
+        "editor-modern/monaco/editor.worker.js"
+      ]
+    ]
+  },
+  "helpers": [
+    "beautify.min.js",
+    "jshint.min.js",
+    "acorn.min.js",
+    "tern.min.js"
+  ],
+  "entryPaths": [
+    "thirdparty/awesomplete.css",
+    "thirdparty/acorn8.js",
+    "css/",
+    "monaco/monaco.css",
+    "monaco/local_boot.js",
+    "blockly/mota_renderer.js"
+  ],
+  "templatePaths": [
+    "editor.js",
+    "editor_blockly.js",
+    "editor_mappanel.js",
+    "editor_monaco.js",
+    "editor_multi.js",
+    "thirdparty/awesomplete.css",
+    "css/",
+    "monaco/"
+  ]
+}

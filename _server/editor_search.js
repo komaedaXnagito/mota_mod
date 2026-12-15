@@ -25,6 +25,7 @@ function installWorkshopSearch(options) {
         ['导入与导出地图','map','按图层导入、导出地图数据','transferLayer'],
         ['追加素材','appendpic','添加图片、注册图块','selectAppend'],
         ['怪物显伤',null,'显示伤害、战斗预览','showDamage'],
+        ['实时试玩',null,'F6 边玩边改地图，调试勇士属性、道具、异常状态和变量，Alt 单击传送','playToggle'],
         ['显示网格',null,'地图网格','showGrid'],
         ['查看通行性',null,'通行方向、不可通行区域','passability']
     ];
