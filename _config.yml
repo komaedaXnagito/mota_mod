@@ -1,0 +1,16 @@
+# Pages 默认跳过以下划线开头的目录，编辑器需要直接加载 _server 下的静态资源。
+include:
+  - _server
+
+# 本地存档、编辑器偏好和开发工具不随站点发布。
+exclude:
+  - _saves
+  - _server/config.json
+  - _server/tests
+  - _server/pack_modern.py
+  - _server/monaco/build.cjs
+  - _server/fsTest_cs.html
+  - _server/img_md
+  - _server/README.md
+  - _server/refactoring.md
+  - _server/modern_install.txt
