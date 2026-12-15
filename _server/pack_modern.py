@@ -129,7 +129,7 @@ def build_parts():
         "editor-modern/template.html": template.encode("utf-8"),
         "editor-modern/config.json": b"{}\n",
         "editor-modern/" + MANIFEST: manifest_bytes(),
-        "editor-modern/安装说明.txt": guide.encode("utf-8-sig"),
+        "安装说明.txt": guide.encode("utf-8-sig"),
     }
     for path in manifest["assets"]:
         parts["editor-modern/" + path] = (SERVER / path).read_bytes()

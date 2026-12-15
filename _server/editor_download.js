@@ -3,7 +3,7 @@ async function collectWorkshopPackage(root, read, progress) {
     'use strict';
     const packed = root === 'editor-modern/';
     if (!packed && root !== '_server/') throw Error('无法识别工坊目录');
-    const output = new Map(), folder = 'editor-modern/', manifest = 'workshop_files.json';
+    const output = new Map(), folder = 'editor-modern/', manifest = 'workshop_files.json', guide = '安装说明.txt';
     const decoder = new TextDecoder('utf-8', {fatal:true}), encoder = new TextEncoder();
     const decode = bytes => decoder.decode(bytes).replace(/\r\n?/g, '\n');
     const put = (path, text) => output.set(path, encoder.encode(text));
@@ -20,7 +20,7 @@ async function collectWorkshopPackage(root, read, progress) {
             || name.includes('..')) throw Error('下载清单包含无效路径');
     }
     const queue = paths.filter(name => !Object.hasOwn(rules.notices, name)).map(name => root + name).concat(modules, packed ?
-        [root + 'template.html', root + 'monaco/local_boot.js', root + '安装说明.txt'] :
+        [root + 'template.html', root + 'monaco/local_boot.js', guide] :
         ['editor.html', root + 'modern_install.txt']);
     const files = new Map(), total = queue.length;
     for (const [name, notice] of Object.entries(rules.notices)) files.set(root + name, encoder.encode(notice));
@@ -38,7 +38,8 @@ async function collectWorkshopPackage(root, read, progress) {
     // 不能读取现有的 config.json，里面可能保存了私人偏好或工程信息。
     put(folder + 'config.json', '{}\n');
     if (packed) {
-        for (const name of [...paths, 'template.html', 'monaco/local_boot.js', '安装说明.txt'])
+        output.set(guide, files.get(guide));
+        for (const name of [...paths, 'template.html', 'monaco/local_boot.js'])
             output.set(folder + name, files.get(root + name));
     } else {
         // 与 pack_modern.py 共用清单和替换规则。先改入口路径，再内嵌工坊专属脚本。
@@ -62,7 +63,7 @@ async function collectWorkshopPackage(root, read, progress) {
         const worker = decoder.decode(files.get(root + 'monaco/editor.worker.js'));
         put(folder + 'monaco/local_boot.js', '// 由 _server/pack_modern.py 自动生成。\nwindow.workshopLocalBoot = ' +
             JSON.stringify({template, worker}, null, 2) + ';\n');
-        put(folder + '安装说明.txt', '\ufeff' + text(root + 'modern_install.txt').replace(/\n/g, '\r\n'));
+        put(guide, '\ufeff' + text(root + 'modern_install.txt').replace(/\n/g, '\r\n'));
         for (const name of rules.assets) output.set(folder + name, files.get(root + name));
         for (const name of rules.sources) {
             let code = text(root + name);

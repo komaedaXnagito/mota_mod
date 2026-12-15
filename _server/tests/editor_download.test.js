@@ -17,7 +17,9 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     const progress = [];
     const parts = await collect('_server/', source, (done,total) => progress.push([done,total]));
     assert.equal(progress.length,progress.at(-1)[1]);
-    for (const file of parts.keys()) assert.match(file,/^editor-modern(?:\.html|\/.+)$/);
+    for (const file of parts.keys()) assert.match(file,/^(?:editor-modern(?:\.html|\/.+)|安装说明\.txt)$/);
+    assert.deepEqual([...parts.keys()].filter(name => name.endsWith('安装说明.txt')), ['安装说明.txt']);
+    assert.match(text(parts.get('安装说明.txt')), /双击打开/);
     const html = text(parts.get('editor-modern.html'));
     assert.match(html,/function installWorkshopWriteGuard/);
     assert.match(html,/function installWorkshopPlay/);
