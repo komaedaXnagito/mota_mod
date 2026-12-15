@@ -4,40 +4,17 @@ editor_multi = function () {
 
     var editor_multi = {};
 
+    var codeEditor = editor_monaco.create('multiLineCode');
     var extraKeys = {
-        "Ctrl-/": function (cm) { cm.toggleComment(); },
-        "Ctrl-B": function (cm) { ternServer.jumpToDef(cm); },
-        "Ctrl-Q": function(cm) { ternServer.rename(cm); },
-        "Cmd-F": CodeMirror.commands.findPersistent,
-        "Ctrl-F": CodeMirror.commands.findPersistent,
-        "Ctrl-R": CodeMirror.commands.replaceAll,
-        "Ctrl-D": function(cm){ cm.foldCode(cm.getCursor()); },
+        "Ctrl-/": function (cm) { cm.trigger('mota', 'editor.action.commentLine'); },
+        "Ctrl-B": function () { hints.jumpToDefinition(); },
+        "Ctrl-Q": function (cm) { cm.trigger('mota', 'editor.action.rename'); },
+        "Ctrl-F": function (cm) { cm.trigger('mota', 'actions.find'); },
+        "Ctrl-R": function (cm) { cm.trigger('mota', 'editor.action.startFindReplaceAction'); },
+        "Ctrl-D": function (cm) { cm.trigger('mota', 'editor.toggleFold'); },
         "Ctrl-O": function () { editor_multi.openUrl('/_docs/#/api'); },
         "Ctrl-P": function () { editor_multi.openUrl('https://h5mota.com/plugins/'); }
     };
-
-    var codeEditor = CodeMirror.fromTextArea(document.getElementById("multiLineCode"), {
-        lineNumbers: true,
-        matchBrackets: true,
-        indentUnit: 4,
-        tabSize: 4,
-        indentWithTabs: true,
-        smartIndent: true,
-        mode: { name: "javascript", globalVars: true, localVars: true },
-        lineWrapping: true,
-        continueComments: "Enter",
-        gutters: ["CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
-        lint: {
-            esversion: 11
-        },
-        autocomplete: true,
-        autoCloseBrackets: true,
-        styleActiveLine: true,
-        extraKeys: extraKeys,
-        foldGutter: true,
-        inputStyle: "textarea",
-        highlightSelectionMatches: { showToken: /\w/, annotateScrollbar: true }
-    });
 
     var commandsName = {
         'Ctrl-/': '注释当前选中行（Ctrl+/）',
@@ -50,11 +27,14 @@ editor_multi = function () {
         'Ctrl-P': '打开在线插件列表（Ctrl+P）'
     };
 
-    document.getElementById('codemirrorCommands').innerHTML = 
-        "<option value='' selected>执行操作...</option>" + 
+    document.getElementById('editorCommands').innerHTML =
+        "<option value='' selected>执行操作...</option>" +
         Object.keys(commandsName).map(function (name) {
+            var key = name === 'Ctrl-/' ? monaco.KeyCode.Slash : monaco.KeyCode['Key' + name.slice(-1)];
+            editor_monaco.bind(codeEditor, key, commandsName[name], extraKeys[name]);
             return "<option value='" + name + "'>" + commandsName[name] + "</option>"
         }).join('');
+    editor_monaco.bind(codeEditor, monaco.KeyCode.KeyS, '保存脚本', function () { editor_multi.confirm(); });
 
     var coredef = terndefs_f6783a0a_522d_417e_8407_94c67b692e50[2];
     Object.keys(core.material.enemys).forEach(function (name){
@@ -148,7 +128,7 @@ editor_multi = function () {
                     var forwardname = (functions_d6ad677b_427a_4623_b50f_a445a3b0ef8a[name] || {})[funcname] ? '脚本编辑' : name;
                     coredef.core[funcname] = {
                         "!type": one["!type"],
-                        "!doc": one["!doc"] + "<br/>（转发到" + forwardname + "中）"
+                        "!doc": (one["!doc"] || "") + "<br/>（转发到" + forwardname + "中）"
                     };
                     if (one["!url"]) coredef.core[funcname]["!url"] = one["!url"];
                 }
@@ -172,7 +152,7 @@ editor_multi = function () {
         if (!one) return;
         coredef.core.values[id] = {
             "!type": "number",
-            "!doc": one._data,
+            "!doc": one._data || one._docs,
         }
     });
     Object.keys(core.flags).forEach(function (id) {
@@ -180,45 +160,22 @@ editor_multi = function () {
         if (!one) return;
         coredef.core.flags[id] = {
             "!type": id == 'statusBarItems' ? '[string]' : 'bool',
-            "!doc": one._data,
+            "!doc": one._data || one._docs,
         }
     });
 
-    var ternServer = new CodeMirror.TernServer({
+    var ternServer = new tern.Server({
         defs: terndefs_f6783a0a_522d_417e_8407_94c67b692e50,
         plugins: {
-            doc_comment: true,
+            doc_comment: { fullDocs: true },
             complete_strings: true,
         },
-        useWorker: false
+        async: false
     });
 
+    var hints = editor_monaco.attach(codeEditor, ternServer);
     editor_multi.ternServer = ternServer;
     editor_multi.codeEditor = codeEditor;
-
-    codeEditor.on("cursorActivity", function (cm) {
-        var cursor = cm.getCursor();
-        if (codeEditor.getOption("autocomplete") && !(cursor.line == 0 && cursor.ch == 0)) {
-            ternServer.updateArgHints(cm);
-            ternServer.showDocs(cm);
-        }
-    });
-
-    var ctrlRelease = new Date();
-    codeEditor.on("keyup", function (cm, event) {
-        var date = new Date();
-        if (event.keyCode == 17 || event.keyCode == 91) { // ctrl, cmd
-            ctrlRelease = date;
-        }
-        else if (codeEditor.getOption("autocomplete") && !event.ctrlKey && date - ctrlRelease >= 1000 && (
-            (event.keyCode >= 65 && event.keyCode <= 90) ||
-            (!event.shiftKey && event.keyCode == 190) || (event.shiftKey && event.keyCode == 189))) {
-            try {
-                ternServer.complete(cm);
-            } catch (e) {
-            }
-        }
-    });
 
     editor_multi.id = '';
     editor_multi.isString = false;
@@ -229,17 +186,20 @@ editor_multi = function () {
     editor_multi.show = function () {
         if (typeof (selectBox) !== typeof (undefined)) selectBox.isSelected(false);
         var valueNow = codeEditor.getValue();
-        //try{eval('function _asdygakufyg_() { return '+valueNow+'\n}');editor_multi.lintAutocomplete=true;}catch(ee){}
         if (valueNow.slice(0, 8) === 'function') editor_multi.lintAutocomplete = true;
         editor_multi.setLint();
         document.getElementById('left7').style = '';
+        codeEditor.layout();
+        codeEditor.focus();
     }
     editor_multi.hide = function () {
+        if (codeEditor.hasWidgetFocus()) document.activeElement.blur();
         document.getElementById('left7').style = 'z-index:-1;opacity: 0;';
+        editor_multi.preview = null;
+        _previewButton.style.display = 'none';
     }
     editor_multi.setLint = function () {
-        codeEditor.setOption("lint", editor_multi.lintAutocomplete);
-        codeEditor.setOption("autocomplete", editor_multi.lintAutocomplete);
+        hints.setEnabled(editor_multi.lintAutocomplete);
         document.getElementById("lintCheckbox").checked = editor_multi.lintAutocomplete;
     }
     editor_multi.toggerLint = function () {
@@ -254,19 +214,22 @@ editor_multi = function () {
 
     var _format = function () {
         if (!editor_multi.lintAutocomplete) return;
-        var offset = (codeEditor.getScrollInfo() || {}).top || 0;
-        _setValue(beautifier.js(codeEditor.getValue(), {
+        var offset = codeEditor.getScrollTop();
+        var formatted = beautifier.js(codeEditor.getValue(), {
             brace_style: "collapse-preserve-inline",
             indent_with_tabs: true,
             jslint_happy: true
-        }));
-        codeEditor.scrollTo(0, offset);
+        });
+        if (formatted !== codeEditor.getValue()) {
+            codeEditor.pushUndoStop();
+            codeEditor.executeEdits('format', [{ range: codeEditor.getModel().getFullModelRange(), text: formatted }]);
+            codeEditor.pushUndoStop();
+            codeEditor.setScrollTop(offset);
+        }
     }
 
     var _setValue = function (val) {
         codeEditor.setValue(val || '');
-        ternServer.delDoc('doc');
-        ternServer.addDoc('doc', new CodeMirror.Doc(val || '', 'javascript'));
     }
 
     editor_multi.format = function () {
@@ -277,12 +240,7 @@ editor_multi = function () {
         _format();
     }
 
-    editor_multi.hasError = function () {
-        if (!editor_multi.lintAutocomplete) return false;
-        return JSHINT.errors.filter(function (e) {
-            return e.code.startsWith("E")
-        }).length > 0;
-    }
+    editor_multi.hasError = hints.hasError;
 
     var _previewButton = document.getElementById('editor_multi_preview');
 
@@ -301,7 +259,6 @@ editor_multi = function () {
         if (!thisTr) return false;
         var input = thisTr.children[2].children[0].children[0];
         var field = thisTr.children[0].getAttribute('title');
-        var comment = thisTr.children[1].getAttribute('title');
         if (!input.type || input.type !== 'textarea') return false;
         editor_multi.id = id_;
         editor_multi.isString = false;
@@ -313,7 +270,6 @@ editor_multi = function () {
             input.value = '"' + args.template + '"';
         if ((!input.value || input.value == 'null') && editor_mode.mode == 'plugins')
             input.value = '"function () {\\n\\t// 在此增加新插件\\n\\t\\n}"';
-        // if ((!input.value || input.value == 'null') && args)
         if (input.value.slice(0, 1) === '"' || args.string) {
             editor_multi.isString = true;
             _setValue(JSON.parse(input.value) || '');
@@ -334,13 +290,13 @@ editor_multi = function () {
             _setValue(tstr || '');
         }
         editor_multi.show();
-        codeEditor.scrollTo(0, lastOffset[editor_multi.id] || 0);
+        codeEditor.setScrollTop(lastOffset[editor_multi.id] || 0);
         return true;
     }
 
     editor_multi.cancel = function () {
         if (editor_multi.id && editor_multi.id != 'callFromBlockly' && editor_multi.id != 'importFile') {
-            lastOffset[editor_multi.id] = (codeEditor.getScrollInfo() || {}).top;
+            lastOffset[editor_multi.id] = codeEditor.getScrollTop();
         }
         editor_multi.hide();
         editor_multi.id = '';
@@ -399,7 +355,7 @@ editor_multi = function () {
             }
             input.onchange();
         }
-        lastOffset[editor_multi.id] = (codeEditor.getScrollInfo() || {}).top;
+        lastOffset[editor_multi.id] = codeEditor.getScrollTop();
         // ----- 自动格式化
         _format();
         setvalue(codeEditor.getValue() || '');
@@ -409,6 +365,7 @@ editor_multi = function () {
         var value = select.value;
         select.selectedIndex = 0;
         if (extraKeys[value]) {
+            codeEditor.focus();
             extraKeys[value](codeEditor);
         }
     }
@@ -484,7 +441,6 @@ editor_multi = function () {
             plugins: '_server/table/plugins.comment.js',
         }
         editor_multi.lintAutocomplete = true
-        editor_multi.setLint()
         editor_multi.importFile(dict[mod])
     }
 

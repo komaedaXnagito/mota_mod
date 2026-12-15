@@ -61,6 +61,15 @@ editor_mappanel_wrapper = function (editor) {
         return;
     }
 
+    // 整层预览可能使用缩小的画布，清空时按实际像素范围操作。
+    function _clearMapPreview() {
+        var ctx = editor.dom.euiCtx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.restore();
+    }
+
     /**
      * 用于鼠标移出map后清除状态
      */
@@ -72,7 +81,7 @@ editor_mappanel_wrapper = function (editor) {
         }
         editor.uivalues.holdingPath = 0;
         editor.uivalues.stepPostfix = [];
-        editor.dom.euiCtx.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+        _clearMapPreview();
         editor.uivalues.startPos = editor.uivalues.endPos = null;
     }
 
@@ -84,6 +93,7 @@ editor_mappanel_wrapper = function (editor) {
      * + 绘图时画个矩形在那个位置
      */
     editor.uifunctions.map_ondown = function (e) {
+        if (editor.drawMapLayers && editor.uivalues.selectedArea) _clearMapPreview();
         editor.uivalues.selectedArea = null;
         editor.uivalues.lastMoveE=e;
         var loc = editor.uifunctions.eToLoc(e);
@@ -120,8 +130,8 @@ editor_mappanel_wrapper = function (editor) {
 
         editor.uivalues.holdingPath = 1;
         editor.uivalues.mouseOutCheck = 2;
-        setTimeout(editor.uifunctions.clearMapStepStatus);
-        editor.dom.euiCtx.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+        if (!editor.drawMapLayers) setTimeout(editor.uifunctions.clearMapStepStatus);
+        _clearMapPreview();
         editor.uivalues.stepPostfix = [];
         editor.uivalues.stepPostfix.push(pos);
         if (editor.brushMod == 'line') editor.uifunctions.fillPos(pos);
@@ -135,6 +145,14 @@ editor_mappanel_wrapper = function (editor) {
         } else {
             return {x: 32 * pos.x - core.bigmap.offsetX, y: 32 * pos.y - core.bigmap.offsetY, size: 32};
         }
+    }
+
+    function _drawMapRect(start, end) {
+        var grid = _getGridByPos({x: Math.min(start.x, end.x), y: Math.min(start.y, end.y)});
+        _clearMapPreview();
+        editor.dom.euiCtx.fillStyle = 'rgba(0, 127, 255, 0.4)';
+        editor.dom.euiCtx.fillRect(grid.x, grid.y, grid.size * (Math.abs(end.x - start.x) + 1),
+            grid.size * (Math.abs(end.y - start.y) + 1));
     }
 
     var _setMarksHightlight = function (marks, index) {
@@ -156,13 +174,22 @@ editor_mappanel_wrapper = function (editor) {
      */
     editor.uifunctions.map_onmove = function (e) {
         editor.uivalues.lastMoveE=e;
-        if (!editor.uivalues.bigmap && !editor.isMobile && editor.dom.midMenu.style.display == 'none') {
+        if (!editor.drawMapLayers && !editor.uivalues.bigmap && !editor.isMobile && editor.dom.midMenu.style.display == 'none') {
             var loc = editor.uifunctions.eToLoc(e);
             var pos = editor.uifunctions.locToPos(loc);
             _setMarksHightlight(Array.from(editor.dom.mapColMark.children[0].rows[0].cells), pos.x);
             _setMarksHightlight(Array.from(editor.dom.mapRowMark.children[0].rows).map(function (tr) {return tr.cells[0];}), pos.y);
         }
 
+        // 在图外松手后重新进入画布，取消上一次拖动。按住暂停时保留笔画。
+        if (editor.drawMapLayers && !e.buttons && (editor.uivalues.startPos || editor.uivalues.holdingPath)) {
+            editor.uivalues.mouseOutCheck = 0;
+            return editor.uifunctions.clearMapStepStatus();
+        }
+        return _updateMapDrag(e, e.buttons);
+    }
+
+    function _updateMapDrag(e, buttons) {
         if (!selectBox.isSelected()) {
             if (editor.uivalues.startPos == null) return;
             var loc = editor.uifunctions.eToLoc(e);
@@ -179,19 +206,9 @@ editor_mappanel_wrapper = function (editor) {
             endGrid = _getGridByPos(editor.uivalues.endPos);
             if (editor.uivalues.startPos != null) {
                 if (editor.uivalues.startPos.x != editor.uivalues.endPos.x || editor.uivalues.startPos.y != editor.uivalues.endPos.y) {
-                    if (e.buttons == 2) {
+                    if (buttons == 2) {
                         // 右键拖拽: 画选的区域
-                        var x0 = editor.uivalues.startPos.x;
-                        var y0 = editor.uivalues.startPos.y;
-                        var x1 = editor.uivalues.endPos.x;
-                        var y1 = editor.uivalues.endPos.y;
-                        if (x0 > x1) { x0 ^= x1; x1 ^= x0; x0 ^= x1; }//swap
-                        if (y0 > y1) { y0 ^= y1; y1 ^= y0; y0 ^= y1; }//swap
-                        // draw rect
-                        editor.dom.euiCtx.clearRect(0, 0, editor.dom.euiCtx.canvas.width, editor.dom.euiCtx.canvas.height);
-                        editor.dom.euiCtx.fillStyle = 'rgba(0, 127, 255, 0.4)';
-                        var grid = _getGridByPos({x: x0, y: y0});
-                        editor.dom.euiCtx.fillRect(grid.x, grid.y, grid.size * (x1 - x0 + 1), grid.size * (y1 - y0 + 1));
+                        _drawMapRect(editor.uivalues.startPos, pos);
                     }else{
                         // 左键拖拽: 画箭头
                         core.drawArrow('eui', startGrid.x + startGrid.size / 2, startGrid.y + startGrid.size / 2, endGrid.x + endGrid.size / 2, endGrid.y + endGrid.size / 2);
@@ -210,8 +227,27 @@ editor_mappanel_wrapper = function (editor) {
         editor.uivalues.mouseOutCheck = 2;
         var loc = editor.uifunctions.eToLoc(e);
         var pos = editor.uifunctions.locToPos(loc, true);
-        var pos0 = editor.uivalues.stepPostfix[editor.uivalues.stepPostfix.length - 1]
-        var directionDistance = [pos.y - pos0.y, pos0.x - pos.x, pos0.y - pos.y, pos.x - pos0.x]
+        var path = editor.uivalues.stepPostfix;
+        var pos0 = path[path.length - 1];
+        if (!pos0 || (pos.x == pos0.x && pos.y == pos0.y)) return false;
+        if (editor.drawMapLayers) {
+            if (editor.brushMod != 'line') {
+                path[1] = pos;
+                _drawMapRect(path[0], pos);
+                return false;
+            }
+            // 缩小后一次移动可跨多格。沿线按横纵距离分配步数，保持四方向连通。
+            var dx = pos.x - pos0.x, dy = pos.y - pos0.y;
+            var count = Math.abs(dx) + Math.abs(dy);
+            for (var i = 1; i <= count; i++) {
+                var nx = Math.round(i * Math.abs(dx) / count);
+                var point = {x: pos0.x + Math.sign(dx) * nx, y: pos0.y + Math.sign(dy) * (i - nx)};
+                editor.uifunctions.fillPos(point);
+                path.push(point);
+            }
+            return false;
+        }
+        var directionDistance = [pos.y - pos0.y, pos0.x - pos.x, pos0.y - pos.y, pos.x - pos0.x];
         var max = 0, index = 4;
         for (var i = 0; i < 4; i++) {
             if (directionDistance[i] > max) {
@@ -219,32 +255,19 @@ editor_mappanel_wrapper = function (editor) {
                 max = directionDistance[i];
             }
         }
-        var pos = [{ 'x': 0, 'y': 1 }, { 'x': -1, 'y': 0 }, { 'x': 0, 'y': -1 }, { 'x': 1, 'y': 0 }, false][index]
+        pos = [{ 'x': 0, 'y': 1 }, { 'x': -1, 'y': 0 }, { 'x': 0, 'y': -1 }, { 'x': 1, 'y': 0 }, false][index];
         if (pos) {
             pos.x += pos0.x;
             pos.y += pos0.y;
             if (editor.brushMod == 'line') editor.uifunctions.fillPos(pos);
-            else {
-                var x0 = editor.uivalues.stepPostfix[0].x;
-                var y0 = editor.uivalues.stepPostfix[0].y;
-                var x1 = pos.x;
-                var y1 = pos.y;
-                if (x0 > x1) { x0 ^= x1; x1 ^= x0; x0 ^= x1; }//swap
-                if (y0 > y1) { y0 ^= y1; y1 ^= y0; y0 ^= y1; }//swap
-                // draw rect
-                editor.dom.euiCtx.clearRect(0, 0, editor.dom.euiCtx.canvas.width, editor.dom.euiCtx.canvas.height);
-                editor.dom.euiCtx.fillStyle = 'rgba(0, 127, 255, 0.4)';
-                var grid = _getGridByPos({x: x0, y: y0});
-                editor.dom.euiCtx.fillRect(grid.x, grid.y,
-                    grid.size * (x1 - x0 + 1), grid.size * (y1 - y0 + 1));
-            }
-            editor.uivalues.stepPostfix.push(pos);
+            else _drawMapRect(path[0], pos);
+            path.push(pos);
         }
         return false;
     }
 
     editor.uifunctions.map_onmoveout = function () {
-        if (!editor.uivalues.bigmap && !editor.isMobile) {
+        if (!editor.drawMapLayers && !editor.uivalues.bigmap && !editor.isMobile) {
             _setMarksHightlight(Array.from(editor.dom.mapColMark.children[0].rows[0].cells));
             _setMarksHightlight(Array.from(editor.dom.mapRowMark.children[0].rows).map(function (tr) {return tr.cells[0];}));
         }
@@ -259,17 +282,21 @@ editor_mappanel_wrapper = function (editor) {
         editor.uivalues.selectedArea = null;
         ee.preventDefault();
         ee.stopPropagation();
-        var e=editor.uivalues.lastMoveE;
-        if (e.buttons == 2 && (editor.uivalues.endPos==null || (editor.uivalues.startPos.x == editor.uivalues.endPos.x && editor.uivalues.startPos.y == editor.uivalues.endPos.y))) {
+        var e = editor.drawMapLayers ? ee : editor.uivalues.lastMoveE;
+        var right = editor.drawMapLayers ? ee.button == 2 : e.buttons == 2;
+        // 快速拖动时最后一次 mousemove 可能还没到达松手的位置。
+        if (editor.drawMapLayers && (editor.uivalues.startPos || editor.uivalues.holdingPath && !right))
+            _updateMapDrag(ee, right ? 2 : 1);
+        if (right && (editor.uivalues.endPos==null || (editor.uivalues.startPos.x == editor.uivalues.endPos.x && editor.uivalues.startPos.y == editor.uivalues.endPos.y))) {
             editor.uifunctions.showMidMenu(e.clientX, e.clientY);
             editor.uivalues.holdingPath = 0;
             editor.uivalues.stepPostfix = [];
-            editor.dom.euiCtx.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+            _clearMapPreview();
             editor.uivalues.startPos = editor.uivalues.endPos = null;
             return false;
         }
         if (!selectBox.isSelected()) {
-            if (e.buttons == 2) {
+            if (right) {
                 // 右键拖拽: 选中区域
                 printf('已经选中该区域')
                 editor.uivalues.selectedArea = Object.assign({}, editor.uivalues.startPos, {x1: editor.uivalues.endPos.x, y1: editor.uivalues.endPos.y});
@@ -280,7 +307,7 @@ editor_mappanel_wrapper = function (editor) {
                 // editor.movePos(editor.uivalues.startPos, editor.uivalues.endPos);
                 editor.exchangePos(editor.uivalues.startPos, editor.uivalues.endPos);
                 editor.uifunctions.unhighlightSaveFloorButton();
-                editor.dom.euiCtx.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+                _clearMapPreview();
             }
             editor.uivalues.startPos = editor.uivalues.endPos = null;
             return false;
@@ -339,11 +366,9 @@ editor_mappanel_wrapper = function (editor) {
                     // 检查上下楼梯绑定
                     if (editor.layerMod == 'map' && editor.info && editor.info.id == 'upFloor') {
                         editor.currentFloorData.changeFloor[currx+","+curry] = { "floorId": ":next", "stair": "downFloor" };
-                        editor.drawEventBlock();
                     }
                     if (editor.layerMod == 'map' && editor.info && editor.info.id == 'downFloor') {
                         editor.currentFloorData.changeFloor[currx+","+curry] = { "floorId": ":before", "stair": "upFloor" };
-                        editor.drawEventBlock();
                     }
                 }
                     
@@ -366,7 +391,7 @@ editor_mappanel_wrapper = function (editor) {
             editor.updateMap();
             editor.uivalues.holdingPath = 0;
             editor.uivalues.stepPostfix = [];
-            editor.dom.euiCtx.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+            _clearMapPreview();
             editor.uifunctions.highlightSaveFloorButton();
         }
         return false;
@@ -585,7 +610,8 @@ editor_mappanel_wrapper = function (editor) {
         editor.changeFloor(info.floorId, function () {
             editor.pos.x = info.heroLoc.x;
             editor.pos.y = info.heroLoc.y;
-            editor.setViewport(32 * (editor.pos.x - core.__HALF_SIZE__), 32 * (editor.pos.y - core.__HALF_SIZE__));
+            if (editor.drawMapLayers) editor.centerMapAt(editor.pos.x, editor.pos.y);
+            else editor.setViewport(32 * (editor.pos.x - core.__HALF_SIZE__), 32 * (editor.pos.y - core.__HALF_SIZE__));
             editor.drawPosSelection();
         });
         return true;

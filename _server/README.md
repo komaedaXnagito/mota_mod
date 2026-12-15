@@ -1,6 +1,6 @@
 # editor
 
-直接使用游戏运行时(之后简称core)的代码来绘制游戏画面, 借助fs.js来实现浏览器编辑文件. 通过表格编辑数据, blockly图块编辑事件, code mirror编辑文本的可视化魔塔编辑器.
+直接使用游戏运行时(之后简称core)的代码来绘制游戏画面, 借助fs.js来实现浏览器编辑文件. 通过表格编辑数据, Blockly图块编辑事件, Monaco Editor编辑文本的可视化魔塔编辑器.
 
 ![](img_md/view1.png)
 
@@ -79,9 +79,20 @@ fs.readdir(path, callback)
 //所有参数不允许缺省
 ```
 
-### editor_multi.js
+### editor_monaco.js 和 editor_multi.js
 
-用[CodeMirror](https://github.com/codemirror/CodeMirror) 实现有高亮的多行文本编辑
+桌面版和移动版均使用 [Monaco Editor](https://github.com/microsoft/monaco-editor) 编辑多行文本和 Blockly 事件代码。全部资源位于 `_server/monaco/`，直接通过样板启动服务使用。
+
+多行编辑器勾选“语法检查”后启用 JSHint 和 Tern 提示。输入 `core.` 或按 Ctrl+Space 查看补全，选中候选后再按 Ctrl+Space 可以切换说明面板。Ctrl+B 跳转到定义，Ctrl+Q 重命名变量。Blockly 右侧代码区的 Ctrl+Q 用于切换注释，手动改动后仍需点击“解析”。
+
+`monaco/defs.js` 提供浏览器、JavaScript 和魔塔 API 定义。`editor_multi.js` 在游戏数据加载后填入当前工程的素材、楼层、怪物、道具、插件和属性说明。`editor_monaco.js` 负责将 Tern 的补全、文档、参数、定义和重命名结果交给 Monaco。使用 Tern 0.24.1 自带的 `complete_strings` 和同版本的 `plugin/doc_comment.js`。
+
+仅重新打包 Monaco 时需要 Node.js，在项目根目录运行以下命令。生成的脚本包含 JavaScript 高亮，图标字体内嵌在 CSS 中。
+
+```sh
+npm install --prefix _server/monaco --no-save --no-package-lock monaco-editor@0.52.2 esbuild@0.25.12
+node _server/monaco/build.cjs
+```
 
 编辑选定`id_`的文本域
 ``` js

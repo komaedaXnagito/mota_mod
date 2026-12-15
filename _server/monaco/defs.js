@@ -4119,7 +4119,7 @@ var terndefs_f6783a0a_522d_417e_8407_94c67b692e50 = [
       "!type": "fn(s: string) -> string"
     },
     "hero": {
-      "!type": "heroStatus",
+      "!type": "hero",
       "!doc": "勇士信息，为 core.status.hero 的简写",
     },
     "flags": {

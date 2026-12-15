@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,minimum-scale=1,maximum-scale=1,initial-scale=1,user-scalable=no" />
     <link href="_server/css/editor_mobile.css" rel="stylesheet">
-    <link href="_server/CodeMirror/codemirror.css" rel="stylesheet">
     <link href="_server/thirdparty/awesomplete.css" rel="stylesheet">
     <link id="color_css" rel="stylesheet">
+    <link href="_server/monaco/monaco.css" rel="stylesheet">
     <link rel="icon" href="data:;base64,iVBORw0KGgo=">
 </head>
 <body>
@@ -205,7 +205,7 @@
         </div>
     </div>
     <div id="left6" class='leftTab' style="z-index:-1;opacity: 0;">
-        <div style="position: relative; height: 95%"><!-- eventsEditor -->
+        <div class="eventEditor">
             <h3>事件编辑器 &nbsp;&nbsp;
                 <!--
                 <button onclick="editor_blockly.showXML()">Show XML</button>
@@ -229,11 +229,11 @@
                 <xml id="toolbox" style="display:none">
                 </xml>
             </h3>
-            <div style="position: relative;height: 100%">
+            <div class="eventEditorBody">
                 <div id="blocklyArea">
                     <div id="blocklyDiv"></div>
                 </div>
-                <textarea id="codeArea" spellcheck="false"></textarea>
+                <div id="codeArea"></div>
             </div>
         </div>
     </div>
@@ -242,16 +242,16 @@
         <button onclick="confirmColor()">确定</button>
     </div>
     <div id="left7" style="z-index:-1;opacity: 0;"><!-- 多行文本编辑器 -->
-        <button onclick="editor_multi.confirm()">确认</button>
-        <button onclick="editor_multi.cancel()">取消</button>
-        <button onclick="editor_multi.confirm(true)">应用</button>
-        <button onclick="editor_multi.format()">格式化</button>
-        <button id="editor_multi_preview" style="display: none;">预览</button>
-        <input type="checkbox" onclick="editor_multi.toggerLint()" id="lintCheckbox"
-               style="vertical-align: middle;margin-left:6px"/>
-        <span style="vertical-align: middle; margin-left: -3px">语法检查</span>
-        <select id="codemirrorCommands" onchange="editor_multi.doCommand(this)" style="vertical-align: middle; margin-left: 6px;"></select>
-        <textarea id="multiLineCode" name="multiLineCode"></textarea>
+        <div class="multiToolbar">
+            <button onclick="editor_multi.confirm()">确认</button>
+            <button onclick="editor_multi.cancel()">取消</button>
+            <button onclick="editor_multi.confirm(true)">应用</button>
+            <button onclick="editor_multi.format()">格式化</button>
+            <button id="editor_multi_preview" style="display: none;">预览</button>
+            <label><input type="checkbox" onclick="editor_multi.toggerLint()" id="lintCheckbox"/>语法检查</label>
+            <select id="editorCommands" aria-label="执行操作" onchange="editor_multi.doCommand(this)"></select>
+        </div>
+        <div id="multiLineCode"></div>
     </div>
     <div id="left8" class='leftTab' style="z-index:-1;opacity: 0;"><!-- functions -->
         <h3 class="leftTabHeader">脚本编辑&nbsp;&nbsp;<button onclick="editor.mode.onmode('save')">保存</button>&nbsp;&nbsp;<button onclick="editor_multi.editCommentJs('functions')">配置表格</button>
@@ -456,18 +456,6 @@
 <script src='libs/thirdparty/localforage.min.js'></script>
 <script src='libs/thirdparty/zip.min.js'></script>
 <script src='_server/editor.js'></script>
-<script>
-    editor.isMobile=true;
-    editor.init(function () {
-        editor.listen();
-        editor.mode_listen();
-        editor.mobile_listen();
-    });
-    //main.listen();
-</script>
-
-<!-- hightlight textarea -->
-<script src='_server/editor_multi.js'></script>
 <!-- blockly -->
 <script src="_server/blockly/Converter.bundle.min.js"></script>
 <script src="_server/blockly/blockly_compressed.js"></script>
@@ -477,19 +465,29 @@
 <script src='_server/MotaActionParser.js'></script>
 <script src='_server/editor_blocklyconfig.js'></script>
 <script src='_server/editor_blockly.js'></script>
-<!-- codemirror -->
-<script src="_server/CodeMirror/codeMirror.bundle.min.js"></script>
-<script src="_server/CodeMirror/beautify.min.js"></script>
-<script src="_server/CodeMirror/jshint.min.js"></script>
-<script src="_server/CodeMirror/codeMirror.plugin.min.js"></script>
-<script src="_server/CodeMirror/acorn.min.js"></script>
-<script src="_server/CodeMirror/defs.js"></script>
-<script src="_server/CodeMirror/tern.min.js"></script>
+<!-- Monaco 与代码提示 -->
+<script src="_server/monaco/beautify.min.js"></script>
+<script src="_server/monaco/jshint.min.js"></script>
+<script src="_server/monaco/acorn.min.js"></script>
+<script src="_server/monaco/defs.js"></script>
+<script src="_server/monaco/tern.min.js"></script>
+<script src="_server/monaco/doc_comment.js"></script>
+<script src="_server/monaco/monaco.js"></script>
+<script src="_server/editor_monaco.js"></script>
+<script src="_server/editor_multi.js"></script>
 <!-- thirdparty -->
 <script src="_server/thirdparty/color.all.min.js"></script>
 <script src="_server/thirdparty/awesomplete.min.js"></script>
 <script src="_server/thirdparty/caret-position.js"></script>
 <script src="_server/thirdparty/jsColor.js"></script>
+<script>
+    editor.isMobile = true;
+    editor.init(function () {
+        editor.listen();
+        editor.mode_listen();
+        editor.mobile_listen();
+    });
+</script>
 
 </body>
 </html>

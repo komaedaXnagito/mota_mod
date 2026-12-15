@@ -381,19 +381,28 @@ editor.prototype.changeFloor = function (floorId, callback) {
 
 editor.prototype.drawEventBlock = function () {
     var fg=editor.dom.efgCtx;
+    // 独立编辑画布的逻辑坐标覆盖整层，游戏视口和旧版编辑器仍按原尺寸绘制。
+    var cols = editor.drawMapLayers ? editor.currentFloorData.width : core.__SIZE__;
+    var rows = editor.drawMapLayers ? editor.currentFloorData.height : core.__SIZE__;
 
-    fg.clearRect(0, 0, core.__PIXELS__, core.__PIXELS__);
+    fg.clearRect(0, 0, cols * 32, rows * 32);
     if (editor.uivalues.bigmap) return this._drawEventBlock_bigmap();
 
     var firstData = editor.game.getFirstData();
     // 不可通行性
     var movableArray = {};
     if (editor.uivalues.showMovable) {
-        movableArray = core.generateMovableArray() || {};
+        var v2 = core.bigmap.v2;
+        try {
+            if (editor.drawMapLayers) core.bigmap.v2 = false;
+            movableArray = core.generateMovableArray() || {};
+        } finally {
+            core.bigmap.v2 = v2;
+        }
         fg.fillStyle = "rgba(0,0,0,0.4)";
-        fg.fillRect(0, 0, core.__PIXELS__, core.__PIXELS__);
-        for (var i=0;i<core.__SIZE__;i++) {
-            for (var j=0;j<core.__SIZE__;j++) {
+        fg.fillRect(0, 0, cols * 32, rows * 32);
+        for (var i=0;i<cols;i++) {
+            for (var j=0;j<rows;j++) {
                 var x = i+core.bigmap.offsetX/32, y = j+core.bigmap.offsetY/32;
                 var directions = (movableArray[x]||{})[y];
                 if (directions == null) continue;
@@ -437,8 +446,8 @@ editor.prototype.drawEventBlock = function () {
         }
         return;
     }
-    for (var i=0;i<core.__SIZE__;i++) {
-        for (var j=0;j<core.__SIZE__;j++) {
+    for (var i=0;i<cols;i++) {
+        for (var j=0;j<rows;j++) {
             var x = i+core.bigmap.offsetX/32, y = j+core.bigmap.offsetY/32;
             var loc= x + ',' + y;
             if (editor.currentFloorId == firstData.floorId
@@ -622,7 +631,9 @@ editor.prototype.updateMap = function () {
     core.status.thisMap.blocks = blocks;
     if (editor.uivalues.bigmap) return this._updateMap_bigmap();
 
-    var updateMap = function () {
+    if (editor.drawMapLayers) {
+        editor.drawMapLayers();
+    } else {
         core.removeGlobalAnimate();
         editor.dom.canvas.forEach(function (one) {
             core.clearMap(one);
@@ -630,9 +641,15 @@ editor.prototype.updateMap = function () {
         core.clearMap('event');
         core.clearMap('event2');
         core.maps._drawMap_drawAll();
+        if (editor.map.length * editor.map[0].length < 4096)
+            editor.drawInvalidTiles(0, 0, editor.map[0].length, editor.map.length);
     }
-    updateMap();
 
+    editor.drawEventBlock();
+    this.updateLastUsedMap();
+}
+
+editor.prototype.drawInvalidTiles = function (left, top, right, bottom) {
     var drawTile = function (ctx, x, y, tileInfo) { // 绘制一个普通块
 
         //ctx.clearRect(x*32, y*32, 32, 32);
@@ -654,21 +671,13 @@ editor.prototype.updateMap = function () {
         }
         //ctx.drawImage(core.material.images[tileInfo.images], 0, tileInfo.y*32, 32, 32, x*32, y*32, 32, 32);
     }
-    if (editor.map.length * editor.map[0].length < 4096) {
-        for (var y = 0; y < editor.map.length; y++) {
-            for (var x = 0; x < editor.map[0].length; x++) {
-                drawTile(editor.dom.evCtx, x, y, editor.map[y][x]);
-                editor.dom.canvas.forEach(function (one) {
-                    drawTile(editor.dom[one + 'Ctx'], x, y, editor[one+'map'][y][x]);
-                });
-            }
+    for (var y = top; y < bottom; y++) {
+        for (var x = left; x < right; x++) {
+            drawTile(editor.dom.evCtx, x, y, editor.map[y][x]);
+            drawTile(editor.dom.bgCtx, x, y, editor.bgmap[y][x]);
+            drawTile(editor.dom.fgCtx, x, y, editor.fgmap[y][x]);
         }
     }
-
-    // 绘制地图 end
-
-    editor.drawEventBlock();
-    this.updateLastUsedMap();
 }
 
 editor.prototype.setLastUsedType = function (type) {

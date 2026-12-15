@@ -57,16 +57,17 @@ editor_blockly = function () {
     xhr.open('GET', '_server/MotaAction.g4', true);
     xhr.send(null);
 
-    var codeAreaHL = CodeMirror.fromTextArea(document.getElementById("codeArea"), {
-        lineNumbers: true,
-        matchBrackets: true,
-        lineWrapping: true,
-        continueComments: "Enter",
-        extraKeys: {"Ctrl-Q": "toggleComment"},
+    var codeAreaHL = editor_monaco.create('codeArea');
+    // 事件源码经常整段替换，保持原来按字面录入引号和括号的行为。
+    codeAreaHL.updateOptions({ autoClosingBrackets: 'never', autoClosingQuotes: 'never', autoSurround: 'never' });
+    editor_monaco.bind(codeAreaHL, monaco.KeyCode.KeyQ, '注释当前选中行', function (cm) {
+        cm.trigger('mota', 'editor.action.commentLine');
     });
-    codeAreaHL.on('changes', function () {
-        editor_blockly.highlightParse(!changeFromBlockly);
-        changeFromBlockly = false;
+    editor_monaco.bind(codeAreaHL, monaco.KeyCode.KeyS, '保存事件', function () {
+        editor_blockly.confirm();
+    });
+    codeAreaHL.onDidChangeModelContent(function () {
+        if (!changeFromBlockly) editor_blockly.highlightParse(true);
     });
     var changeFromBlockly = false;
     var shouldNotifyParse = false;
@@ -96,8 +97,13 @@ editor_blockly = function () {
     }
 
     editor_blockly.setValue = function (value) {
-      changeFromBlockly = true;
-      codeAreaHL.setValue(value);
+        changeFromBlockly = true;
+        try {
+            codeAreaHL.setValue(value);
+            editor_blockly.highlightParse(false);
+        } finally {
+            changeFromBlockly = false;
+        }
     }
 
     editor_blockly.parse = function () {
@@ -134,12 +140,14 @@ editor_blockly = function () {
     editor_blockly.show = function () {
         if (typeof(selectBox) !== typeof(undefined)) selectBox.isSelected(false);
         document.getElementById('left6').style = '';
+        codeAreaHL.layout();
         for (var ii = 0, node; node = blocklyWidgetDiv[ii]; ii++) {
             node.style.zIndex = 201;
             node.style.opacity = '';
         }
     }
     editor_blockly.hide = function () {
+        if (codeAreaHL.hasWidgetFocus()) document.activeElement.blur();
         document.getElementById('left6').style = 'z-index:-1;opacity: 0;';
         for (var ii = 0, node; node = blocklyWidgetDiv[ii]; ii++) {
             node.style.zIndex = -1;

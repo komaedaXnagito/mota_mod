@@ -57,7 +57,7 @@ body {
 }
 
 /** 数据库的表格相关 */
-table, td {
+:is(table, td):not(:where(.monaco-editor *, .monaco-hover *)) {
     border: 1px solid #fff;
     color: #fff;
 }
@@ -105,7 +105,7 @@ table.row td, div.row .rowtd .rowtext {
 }
 
 /** 禁用的输入方框（如ID）的背景色 */
-textarea[disabled] {
+textarea[disabled]:not(:where(.monaco-editor *)) {
     color: #999999;
 }
 
@@ -134,22 +134,12 @@ textarea[disabled] {
     background-color: #F5F5F5;
 }
 
-/** 整个事件编辑器 */
-#left6 {
+/** 事件与脚本编辑器 */
+#left6, #left7 {
     background-color: rgb(245, 245, 245);
 }
 
-/** 事件编辑器右边的文本框 */
-#left6 .CodeMirror {
-    border: 1px solid #eee;
-}
-
-/** 脚本编辑器 */
-#left7 {
-    background-color: rgb(245, 245, 245);
-}
-
-#left7 .CodeMirror {
+#codeArea, #multiLineCode {
     border: 1px solid #eee;
 }
 
@@ -311,277 +301,4 @@ input.blocklyHtmlInput {
     background: #06c;
     color: inherit;
 }
-
-/** ======== 脚本编辑相关 ======== **/
-/* 很多我也不知道是干嘛的，自行根据名字猜每一项作用吧 */
-
-.CodeMirror {
-    color: black;
-    background: white;
-}
-.CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler {
-    background-color: white; 
-}
-.CodeMirror-gutters {
-    border-right: 1px solid #ddd;
-    background-color: #f7f7f7;
-}
-.CodeMirror-linenumber {
-    color: #999;
-}
-.CodeMirror-guttermarker {
-    color: black;
-}
-.CodeMirror-guttermarker-subtle {
-    color: #999;
-}
-.CodeMirror-cursor {
-    border-left: 1px solid black;
-}
-/* Shown when moving in bi-directional text */
-.CodeMirror div.CodeMirror-secondarycursor {
-    border-left: 1px solid silver;
-}
-.cm-fat-cursor .CodeMirror-cursor {
-    background: #7e7;
-}
-.cm-fat-cursor-mark {
-  background-color: rgba(20, 255, 20, 0.5);
-}
-.cm-animate-fat-cursor {
-    background-color: #7e7;
-}
-.CodeMirror-ruler {
-  border-left: 1px solid #ccc;
-}
-/* DEFAULT THEME */
-.cm-s-default .cm-header {
-    color: blue;
-}  
-.cm-s-default .cm-quote {
-    color: #090;
-} 
-.cm-negative {
-    color: #d44;
-} 
-.cm-positive {
-    color: #292;
-}
-.cm-s-default .cm-keyword {
-    color: #819;
-}
-.cm-s-default .cm-atom {
-    color: #219;
-}
-.cm-s-default .cm-number {
-    color: #275;
-}
-.cm-s-default .cm-def {
-    color: #00f;
-}
-.cm-s-default .cm-variable-2 {
-    color: #05a;
-}
-.cm-s-default .cm-variable-3, .cm-s-default .cm-type {
-    color: #085;
-}
-.cm-s-default .cm-comment {
-    color: #960;
-}
-.cm-s-default .cm-string {
-    color: #a11;
-}
-.cm-s-default .cm-string-2 {
-    color: #f50;
-}
-.cm-s-default .cm-meta {
-    color: #555;
-}
-.cm-s-default .cm-qualifier {
-    color: #555;
-}
-.cm-s-default .cm-builtin {
-    color: #30a;
-}
-.cm-s-default .cm-bracket {
-    color: #997;
-}
-.cm-s-default .cm-tag {
-    color: #170;
-}
-.cm-s-default .cm-attribute {
-    color: #00c;
-}
-.cm-s-default .cm-hr {
-    color: #999;
-}
-.cm-s-default .cm-link {
-    color: #00c;
-}
-.cm-s-default .cm-error {
-    color: #f00;
-}
-.cm-invalidchar {
-    color: #f00;
-}
-
-/* Default styles for common addons */
-
-div.CodeMirror span.CodeMirror-matchingbracket {
-    color: #0b0;
-}
-div.CodeMirror span.CodeMirror-nonmatchingbracket {
-    color: #a22;
-}
-.CodeMirror-matchingtag {
-    background: rgba(255, 150, 0, .3);
-}
-.CodeMirror-activeline-background {
-    background: #e8f2ff;
-}
-
-.CodeMirror-selected {
-    background: #d9d9d9;
-}
-.CodeMirror-focused .CodeMirror-selected {
-    background: #d7d4f0;
-}
-.CodeMirror-line::selection, .CodeMirror-line > span::selection, .CodeMirror-line > span > span::selection {
-    background: #d7d4f0;
-}
-.CodeMirror-line::-moz-selection, .CodeMirror-line > span::-moz-selection, .CodeMirror-line > span > span::-moz-selection {
-    background: #d7d4f0;
-}
-.cm-searching {
-    background-color: #ffa;
-    background-color: rgba(255, 255, 0, .4);
-}
-
-/* 代码补全提示相关 */
-
-.cm-matchhighlight {
-    background-color: #dedede
-}
-.CodeMirror-hints {
-    border: 1px solid silver;
-    background: white;
-    -webkit-box-shadow: 2px 3px 5px rgba(0, 0, 0, .2);
-    -moz-box-shadow: 2px 3px 5px rgba(0, 0, 0, .2);
-    box-shadow: 2px 3px 5px rgba(0, 0, 0, .2);
-}
-.CodeMirror-hint {
-    color: black;
-}
-li.CodeMirror-hint-active {
-    background: #08f;
-    color: white;
-}
-
-/* 代码语法检查相关相关 */
-
-.CodeMirror-lint-tooltip {
-    background-color: #ffd;
-    border: 1px solid black;
-    color: black;
-}
-
-.CodeMirror-lint-mark-error {
-  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAAC09K7GAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9sJDw4cOCW1/KIAAAAZdEVYdENvbW1lbnQAQ3JlYXRlZCB3aXRoIEdJTVBXgQ4XAAAAHElEQVQI12NggIL/DAz/GdA5/xkY/qPKMDAwAADLZwf5rvm+LQAAAABJRU5ErkJggg==");
-}
-
-.CodeMirror-lint-mark-warning {
-  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAAC09K7GAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9sJFhQXEbhTg7YAAAAZdEVYdENvbW1lbnQAQ3JlYXRlZCB3aXRoIEdJTVBXgQ4XAAAAMklEQVQI12NkgIIvJ3QXMjAwdDN+OaEbysDA4MPAwNDNwMCwiOHLCd1zX07o6kBVGQEAKBANtobskNMAAAAASUVORK5CYII=");
-}
-
-.CodeMirror-lint-marker-error, .CodeMirror-lint-message-error {
-  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAHlBMVEW7AAC7AACxAAC7AAC7AAAAAAC4AAC5AAD///+7AAAUdclpAAAABnRSTlMXnORSiwCK0ZKSAAAATUlEQVR42mWPOQ7AQAgDuQLx/z8csYRmPRIFIwRGnosRrpamvkKi0FTIiMASR3hhKW+hAN6/tIWhu9PDWiTGNEkTtIOucA5Oyr9ckPgAWm0GPBog6v4AAAAASUVORK5CYII=");
-}
-
-.CodeMirror-lint-marker-warning, .CodeMirror-lint-message-warning {
-  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAANlBMVEX/uwDvrwD/uwD/uwD/uwD/uwD/uwD/uwD/uwD6twD/uwAAAADurwD2tQD7uAD+ugAAAAD/uwDhmeTRAAAADHRSTlMJ8mN1EYcbmiixgACm7WbuAAAAVklEQVR42n3PUQqAIBBFUU1LLc3u/jdbOJoW1P08DA9Gba8+YWJ6gNJoNYIBzAA2chBth5kLmG9YUoG0NHAUwFXwO9LuBQL1giCQb8gC9Oro2vp5rncCIY8L8uEx5ZkAAAAASUVORK5CYII=");
-}
-
-.CodeMirror-lint-marker-multiple {
-    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAHCAMAAADzjKfhAAAACVBMVEUAAAAAAAC/v7914kyHAAAAAXRSTlMAQObYZgAAACNJREFUeNo1ioEJAAAIwmz/H90iFFSGJgFMe3gaLZ0od+9/AQZ0ADosbYraAAAAAElFTkSuQmCC");
-}
-
-/* 代码补全的对话框（提供搜索功能）相关 */
-
-.CodeMirror-dialog-top {
-    border-bottom: 1px solid #eee;
-}
-  
-.CodeMirror-dialog-bottom {
-    border-top: 1px solid #eee;
-}
-
-/* 搜索项的背景色 */
-.CodeMirror-focused .cm-matchhighlight {
-    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVQI12NgYGBgkKzc8x9CMDAwAAAmhwSbidEoSQAAAABJRU5ErkJggg==);
-    background-position: bottom;
-    background-repeat: repeat-x;
-}
-.cm-matchhighlight {background-color: lightgreen}
-.CodeMirror-selection-highlight-scrollbar {background-color: yellowgreen}
-
-.CodeMirror-search-hint {
-    color: #888;
-}
-
-
-/* 增强的代码补全系统相关 */
-
-/* 变量类型 */
-.CodeMirror-Tern-completion:before {
-    color: white;
-}
-.CodeMirror-Tern-completion-unknown:before {
-  content: "?";
-  background: #4bb;
-}
-.CodeMirror-Tern-completion-object:before {
-  content: "O";
-  background: #77c;
-}
-.CodeMirror-Tern-completion-fn:before {
-  content: "F";
-  background: #7c7;
-}
-.CodeMirror-Tern-completion-array:before {
-  content: "A";
-  background: #c66;
-}
-.CodeMirror-Tern-completion-number:before {
-  content: "1";
-  background: #999;
-}
-.CodeMirror-Tern-completion-string:before {
-  content: "S";
-  background: #999;
-}
-.CodeMirror-Tern-completion-bool:before {
-  content: "B";
-  background: #999;
-}
-
-.CodeMirror-Tern-completion-guess {
-    color: #999;
-}
-/* 额外提示框（如文档） */
-.CodeMirror-Tern-tooltip {
-    border: 1px solid silver;
-    color: #444;
-    background-color: white;
-    -webkit-box-shadow: 2px 3px 5px rgba(0,0,0,.2);
-    -moz-box-shadow: 2px 3px 5px rgba(0,0,0,.2);
-    box-shadow: 2px 3px 5px rgba(0,0,0,.2);
-}
-
-.CodeMirror-Tern-fname { color: black; }
-.CodeMirror-Tern-farg { color: #70a; }
-.CodeMirror-Tern-type { color: #07c; }
-.CodeMirror-foldmarker {
-    color: blue;
-    text-shadow: #b9f 1px 1px 2px, #b9f -1px -1px 2px, #b9f 1px -1px 2px, #b9f -1px 1px 2px;
-}  
 
