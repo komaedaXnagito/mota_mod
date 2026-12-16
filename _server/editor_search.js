@@ -22,6 +22,7 @@ function installWorkshopSearch(options) {
         ['插件编写','plugins','编辑工程插件'],
         ['地图选点','loc','设置当前位置的事件和通行方向'],
         ['楼层管理','map','创建、导入与导出地图，清除或删除楼层'],
+        ['调整地图大小',null,'修改已有地图尺寸、宽度和高度，扩图、缩小、裁剪、调整楼层大小与偏移','resizeMap'],
         ['导入与导出地图','map','按图层导入、导出地图数据','transferLayer'],
         ['追加素材','appendpic','添加图片、注册图块','selectAppend'],
         ['怪物显伤',null,'显示伤害、战斗预览','showDamage'],
@@ -317,7 +318,7 @@ function installWorkshopSearch(options) {
     }
     function open() {
         if(!dialog.open) {
-            if(editor_multi.id||editor.uievent?.isOpen||$('keys').open||$('entryDialog').open||$('towerHelpBox').open||$('batchDialog').open) return;
+            if(editor_multi.id||editor.uievent?.isOpen||document.querySelector('dialog[open]')) return;
             dialog.showModal();
             records=[];
             files={};

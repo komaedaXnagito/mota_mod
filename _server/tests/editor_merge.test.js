@@ -91,6 +91,44 @@ test('插件按项合并，函数原文仅忽略 CRLF，不执行任何工程命
     assert.equal(scripts.text, change.replace('touched += 3','touched += 2').replace('a:1','a:5'));
 });
 
+test('插件表之外的独立辅助函数保留原文，合并和冲突处理只针对插件表', () => {
+    const path = 'project/plugins.js';
+    const before = 'var plugins_abc = {init:function () { setup(); }, next:null};';
+    const local = before.replace('setup();', 'setup(2);');
+    const prefix = '\uFEFF/* 背景视频 */\r\nvar setup = function (n) {\r\n  touched++; return n ?? 0;\r\n};\r\n';
+    const suffix = '\r\n// 保留辅助代码\r\nvar resize = function (obj) { return obj?.x; };\r\n';
+    const original = prefix + before + suffix;
+    const saved = merge(path,before,local,original,acorn);
+    assert.equal(saved.text, prefix + local + suffix);
+    assert.equal(saved.external, false);
+    const disk = original.replace('next:null','next:() => resize({x:1})');
+    const combined = merge(path,before,local,disk,acorn);
+    assert.equal(combined.text, disk.replace('setup();','setup(2);'));
+    assert.equal(combined.external, true);
+    const conflict = disk.replace('setup();','setup(3);');
+    const result = merge(path,before,local,conflict,acorn);
+    assert.deepEqual([...result.conflicts], ['init']);
+    assert.equal(result.text,conflict);
+    assert.equal(merge(path,before,local,conflict,acorn,{useLocal:true}).text, combined.text);
+    assert.equal(context.touched,0);
+});
+
+test('插件辅助函数兼容仅用于磁盘版本，拒绝重复声明、动态语句和非插件文件', () => {
+    const path = 'project/plugins.js', base = 'var p={x:1};', local = 'var p={x:2};';
+    const helper = 'var f=function () { touched++; };';
+    for (const disk of [
+        helper + helper + base, helper + base + base, helper + base + 'var p=function(){};',
+        helper + 'var q={x:3};', helper + 'var g=function(){};', base + 'p={x:3};',
+        'var f=(function(){ touched++; })();' + base, base + 'touched++;',
+        'var f=function(){}, g=function(){};' + base, base + 'var other={};',
+        base + 'const f=function(){};', base + 'var f=async function(){};'
+    ]) assert.throws(() => merge(path,base,local,disk,acorn,{useLocal:true}), /无法安全合并/);
+    assert.throws(() => merge(path,helper+base,local,base,acorn), /无法安全合并/);
+    assert.throws(() => merge(path,base,helper+local,base,acorn), /无法安全合并/);
+    assert.throws(() => merge('project/functions.js',base,local,helper+base,acorn), /无法安全合并/);
+    assert.equal(context.touched,0);
+});
+
 test('异步及生成器简写方法也按整个函数比较，保留其他插件的外部修改', () => {
     const base = 'var p = {init() {return 1}, start:()=>true}';
     const local = base.replace('init()', 'async init()');

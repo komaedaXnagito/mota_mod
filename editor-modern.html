@@ -116,7 +116,10 @@ body {
 #floorTitle {gap:9px;color:var(--text);font-size:15px;font-weight:600;padding:4px 6px;min-width:0}
 #floorTitle span {text-overflow:ellipsis;overflow:hidden}
 #floorTitle .ico {width:15px;color:var(--muted)}
-#dimensions {font:13px var(--mono);color:var(--muted);white-space:nowrap}
+#resizeMap {flex:none;padding:4px 7px;gap:6px;border-color:var(--edge);color:var(--secondary)}
+#resizeMap:hover {color:var(--accent);border-color:var(--stroke)}
+#resizeMap .ico {width:15px;height:15px}
+#dimensions {font:13px var(--mono);white-space:nowrap}
 .mapbar .end {gap:3px}
 #damageOptions {position:fixed;inset:calc(var(--top) + 50px) auto auto;margin:0;padding:14px;
     width:286px;max-width:calc(100vw - 16px);max-height:55vh;overflow:auto;
@@ -134,7 +137,7 @@ body {
     #layers.extended button {font-size:12px;padding:4px 6px}
     #layers.extended button span {display:none}
     #layers.extended button:before {content:attr(data-short)}
-    #dimensions:has(+ .end #layers.extended) {display:none}
+    #resizeMap:has(~ .end #layers.extended) #dimensions {display:none}
 }
 @container (max-width:600px) {
     #dimensions {display:none}
@@ -271,6 +274,7 @@ body {
     border:0;border-left:1px solid var(--edge);z-index:3}
 .sheetHead {display:flex;align-items:center;padding:13px 16px;gap:12px;border-bottom:1px solid var(--edge)}
 .sheetHead h2 {margin:0;font-size:16px;display:flex;align-items:center;gap:8px;flex:none}
+.sheetHead #eventPanel {font-size:14px;font-weight:600;max-width:45%;color:var(--accent)}
 .sheetHead .context {color:var(--accent);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sheetHead .square {margin-left:auto;border:0;color:var(--secondary);background:none}
 .sheet .search {margin:13px 16px 0}
@@ -1201,8 +1205,70 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 @container (max-width:489px) {
     #floorSettings .ico {display:none}
     #floorSettings {padding:3px 5px;font-size:12px}
+    #resizeMap {padding:3px 5px}
     .mapbar .end .square {width:27px}
     .mapbar .end .sep {display:none}
+}
+/* 已有地图的尺寸调整。预览中同时保留原边界和调整后的范围。 */
+#resizeDialog {width:min(800px,94vw);max-height:92vh;margin:auto;padding:0;border:1px solid var(--edge);
+    border-radius:14px;color:var(--text);background:var(--surface);box-shadow:var(--shade);scrollbar-width:thin}
+#resizeDialog::backdrop {background:#070912a6;backdrop-filter:blur(3px)}
+#resizeDialog *,#resizeDialog {box-sizing:border-box}
+#resizeDialog :is(button,input) {border:1px solid var(--edge);font:inherit;color:var(--text);
+    background:var(--field);padding:7px 10px;border-radius:7px;min-width:0}
+#resizeDialog button {cursor:pointer;background:var(--raised)}
+#resizeDialog :is(button,input):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#resizeDialog button:hover:not(:disabled) {border-color:var(--stroke);color:var(--accent)}
+#resizeDialog button:disabled {opacity:.45;cursor:default}
+#resizeDialog header,#resizeDialog footer,#resizeDialog h2,#resizeDialog h3,#resizeLegend,#resizeAcknowledgement,
+#resizeSpawn {display:flex;align-items:center;gap:10px}
+#resizeDialog h2,#resizeDialog h3 {margin:0;font-size:16px;font-weight:600}
+#resizeDialog header {padding:14px 20px;border-bottom:1px solid var(--edge)}
+#resizeDialog header .ico {color:var(--accent)}
+#resizeDialog #resizeClose {border:0;background:none;padding:4px;margin-left:auto}
+#resizeClose .ico {color:var(--secondary)}
+#resizeSource {font:13px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#resizeDialog form {font-size:13px}
+#resizeMain {display:grid;grid-template-columns:264px minmax(0,1fr);gap:24px;padding:19px 21px 14px}
+#resizeMain .sizePair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#resizeDialog label {color:var(--secondary)}
+#resizeDialog input[type=number] {display:block;width:100%;margin-top:5px;font:15px var(--mono)}
+#resizeDialog input:disabled {opacity:.55}
+#resizeRange,#resizeSides,#resizeNotice,#resizeHint {color:var(--muted);font-size:12px;line-height:1.6}
+#resizeRange,#resizeSides {margin-top:6px}
+#resizeDialog h3 {font-size:14px}
+#resizeDialog h3 span {margin-left:auto;font-size:13px;font-weight:500;color:var(--accent)}
+#resizePosition {margin:15px 0;padding-top:13px;border-top:1px solid var(--hair)}
+#resizeAnchors {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px}
+#resizeAnchors button {display:grid;place-items:center;height:32px;padding:0;color:var(--secondary);font-size:18px}
+#resizeAnchors button[aria-pressed=true] {background:var(--wash);color:var(--accent);border-color:var(--stroke)}
+#resizePicture {display:flex;flex-direction:column;gap:10px;min-width:0}
+#resizePreview {width:100%;height:0;flex:1;min-height:252px;display:block;background:var(--board);border-radius:9px}
+#resizePreview.picking {cursor:crosshair}
+#resizeLegend {justify-content:center;gap:18px;color:var(--secondary);font-size:12px;flex-wrap:wrap}
+#resizeLegend span:before {content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;
+    margin-right:6px;border:1px solid var(--muted);border-radius:2px;background:var(--raised)}
+#resizeLegend .added:before {background:var(--wash);border-color:var(--accent)}
+#resizeLegend .lost:before {background:#ee666639;border-color:var(--error)}
+#resizeDialog .resizeNotes {display:grid;gap:6px;padding:0 21px 15px}
+#resizeHint {overflow-wrap:anywhere}
+#resizeHint.problem,#resizeDialog #resizeAcknowledgement {color:var(--error)}
+#resizeAcknowledgement {cursor:pointer}
+#resizeAcknowledgement input {accent-color:var(--error);margin:0}
+#resizeSpawn {flex-wrap:wrap}
+#resizeSpawn label {display:flex;align-items:center;gap:6px}
+#resizeSpawn input[type=number] {width:64px;margin:0}
+#resizeDialog footer {position:sticky;bottom:0;padding:13px 21px;background:var(--bar);border-top:1px solid var(--edge);flex-wrap:wrap}
+#resizeDialog #resizeReset {margin-right:auto;color:var(--secondary);background:transparent}
+#resizeDialog #resizeApply {color:#0c2b24;font-weight:650;background:var(--fill);border-color:transparent;padding-inline:16px}
+@media(max-width:720px) {
+    #resizeMain {grid-template-columns:1fr;gap:14px;padding:13px 16px}
+    #resizePosition {margin:8px 0;padding-top:6px}
+    #resizeAnchors {margin-top:6px}
+    #resizePreview {min-height:185px}
+    #resizeSpawn span {flex-basis:100%}
+    #resizeDialog header,#resizeDialog footer {padding:12px}
+    #resizeDialog .resizeNotes {padding:0 16px 11px}
 }
 #workshopSearch,#workshopSearch * {box-sizing:border-box}
 #workshopSearch {position:fixed;inset:10vh 0 auto;margin:0 auto;width:min(800px,95vw);height:min(665px,80vh);
@@ -1319,7 +1385,7 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
         <div class="mapbar">
             <button class="square" id="railToggle" data-icon="panel" title="楼层列表"></button>
             <button id="floorTitle" data-mode="floor" title="编辑楼层属性 (V)"><span></span><i data-icon="down"></i></button>
-            <span id="dimensions"></span>
+            <button id="resizeMap" data-icon="resize" title="调整地图大小" aria-haspopup="dialog"><span id="dimensions"></span></button>
             <button id="floorSettings" data-mode="floor" data-icon="tune" title="楼层属性 (V)" aria-pressed="false">楼层属性</button>
             <div class="end">
                 <div class="switches" id="layers" role="group" aria-label="当前编辑图层">
@@ -1471,7 +1537,9 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <div id="veil" hidden></div>
 <section id="inspector" class="sheet" hidden>
     <div class="sheetHead">
-        <h2 id="panelTitle"></h2><span class="context" id="panelContext"></span>
+        <h2 id="panelTitle"></h2>
+        <select id="eventPanel" hidden aria-label="公共事件及工程扩展面板"></select>
+        <span class="context" id="panelContext"></span>
         <button id="towerSwitch" title="切换表单或高级表格"></button>
         <button id="panelFind" class="square" data-icon="search" title="全局搜索 (Ctrl+Shift+F)" aria-haspopup="dialog"></button>
         <div id="blockFieldTools" hidden>
@@ -1490,7 +1558,8 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
         </div>
         <div id="towerContent" class="scroll"></div>
     </div>
-    <div id="panels"></div>
+    <!-- 兼容通过 .main 追加原版 leftTab 面板的工程插件。 -->
+    <div id="panels" class="main"></div>
 </section>
 <aside id="fileSaveNotice" hidden><span role="status"></span><button data-icon="close" title="关闭保存提示"></button></aside>
 <dialog id="saveConflict" aria-labelledby="conflictHeading" aria-describedby="conflictExplain">
@@ -1530,6 +1599,53 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
             <button type="button" onclick="this.closest('dialog').close()">取消</button>
             <button id="entryConfirm" type="submit"></button>
         </div>
+    </form>
+</dialog>
+<dialog id="resizeDialog" aria-labelledby="resizeHeading">
+    <header>
+        <h2 id="resizeHeading" data-icon="resize">调整地图大小</h2>
+        <span id="resizeSource"></span>
+        <button id="resizeClose" data-icon="close" title="取消调整"></button>
+    </header>
+    <form id="resizeForm" novalidate>
+        <div id="resizeMain">
+            <section>
+                <div class="sizePair">
+                    <label>新宽度（格）<input id="resizeWidth" type="number" step="1" required autofocus></label>
+                    <label>新高度（格）<input id="resizeHeight" type="number" step="1" required></label>
+                </div>
+                <div id="resizeRange"></div>
+                <div id="resizePosition">
+                    <h3>固定位置<span id="resizeAnchorLabel"></span></h3>
+                    <div id="resizeAnchors" role="group" aria-label="固定原地图的哪一侧"></div>
+                </div>
+                <div class="sizePair">
+                    <label><span id="resizeLeftLabel">左侧</span><input id="resizeLeft" type="number" min="0" step="1"></label>
+                    <label><span id="resizeTopLabel">上方</span><input id="resizeTop" type="number" min="0" step="1"></label>
+                </div>
+                <div id="resizeSides"></div>
+            </section>
+            <section id="resizePicture">
+                <h3>调整预览<span id="resizeTarget"></span></h3>
+                <canvas id="resizePreview" aria-label="地图保留、新增和裁剪范围"></canvas>
+                <div id="resizeLegend"><span>保留</span><span class="added">新增空地</span><span class="lost">裁剪</span></div>
+            </section>
+        </div>
+        <div class="resizeNotes">
+            <div id="resizeNotice"></div>
+            <div id="resizeSpawn" hidden>
+                <span>请点击预览图或输入新出生点</span>
+                <label>X<input id="resizeSpawnX" type="number" min="0" step="1"></label>
+                <label>Y<input id="resizeSpawnY" type="number" min="0" step="1"></label>
+            </div>
+            <div id="resizeHint" role="status"></div>
+            <label id="resizeAcknowledgement" hidden><input type="checkbox" id="resizeAccept">确认裁剪以上内容</label>
+        </div>
+        <footer>
+            <button type="button" id="resizeReset">重置</button>
+            <button type="button" id="resizeCancel">取消</button>
+            <button type="submit" id="resizeApply" disabled>调整并保存</button>
+        </footer>
     </form>
 </dialog>
 <dialog id="batchDialog" aria-labelledby="batchHeading">
@@ -1594,6 +1710,8 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <div id="hint" role="tooltip" hidden></div>
 <script src="_server/editor_plugin_errors.js"></script>
 <script src="_server/editor_damage.js"></script>
+<script src="_server/editor_resize_data.js"></script>
+<script src="_server/editor_resize.js"></script>
 <script src="_server/editor_floor_live.js"></script>
 <script src="_server/editor_assets_live.js"></script>
 <script src="_server/editor_search_data.js"></script>
@@ -1667,6 +1785,7 @@ const paths = {
     eraser:'M3 13 13 3q1-1 2 0l6 6q1 1 0 2L11 21H8l-5-5q-1-1.5 0-3zM7 9l8 8M11 21h10',
     undo:'m9 5-6 6 6 6M3 11h11q7 0 7 8',redo:'m15 5 6 6-6 6m6-6H10q-7 0-7 8',
     fit:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M8 8h8v8H8z',
+    resize:'M3 3h7M3 3v7m18 4v7h-7M3 3l7 7m11 11-7-7M14 3h2m3 0h2v2m0 3v2M3 14v2m0 3v2h2m3 0h2',
     expand:'M9 3H3v6M3 3l7 7M15 3h6v6m0-6-7 7M3 15v6h6m-6 0 7-7m11 1v6h-6m6 0-7-7',
     scan:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M3 12h18',
     upload:'M4 15v4q0 2 2 2h12q2 0 2-2v-4M12 16V3m-5 5 5-5 5 5',
@@ -3451,7 +3570,7 @@ function propertyPanels() {
     function sideActions() {
         if(mode==='floor'&&active===0) {
             const tools=node(content,'div','sideTools');
-            button(tools,'修改尺寸','grid',()=>floorControl('changeFloorSize'));
+            button(tools,'修改尺寸','resize',()=>openResize());
             button(tools,'修改楼层 ID','pencil',()=>floorControl('changeFloorId'));
         }
         if(mode==='loc'&&active===1) {
@@ -3635,6 +3754,7 @@ function propertyPanels() {
         feedback(line?message:'请对照报错时的源码检查当前插件',true);
     }
     function floorControl(id,slot=0) {
+        if(id==='changeFloorSize') return openResize({focusHeight:slot===1});
         switchView(false);
         revealSearchField($(id),'',slot);
     }
@@ -3694,7 +3814,14 @@ function filterRows() {
     });
 }
 function showPanel(mode) {
-    if (!panelNames[mode]) return;
+    // 工程插件可能在初始化后才向原版模式列表注册面板。与公共事件共用入口。
+    const extra = all('#editModeSelect option').filter(option => {
+        const id = option.value;
+        return !Object.hasOwn(panelNames,id) && editor.mode.dom[id]?.parentElement === $('panels') &&
+            typeof editor.mode[id] === 'function';
+    });
+    const extension = extra.find(option => option.value === mode);
+    if (!panelNames[mode] && !extension) return;
     $('floorSettings').setAttribute('aria-pressed',mode==='floor');
     if(mode!=='enemyitem') tileOrigin=null;
     forms.release();
@@ -3714,7 +3841,15 @@ function showPanel(mode) {
     $('fieldQuery').placeholder='筛选属性名或注释';
     $('veil').hidden=side;
     $('panelSearch').hidden=mode==='map'||mode==='appendpic';
-    $('panelTitle').textContent=panelNames[mode];
+    $('panelTitle').textContent=extension?.text || panelNames[mode];
+    const picker=$('eventPanel');
+    picker.hidden=!extra.length || (mode!=='commonevent' && !extension);
+    $('panelTitle').hidden=!picker.hidden;
+    if(!picker.hidden) {
+        picker.replaceChildren(new Option(panelNames.commonevent,'commonevent'),
+            ...extra.map(option=>new Option(option.text,option.value)));
+        picker.value=mode;
+    }
     if(mode==='map') {
         $('mapSize').textContent=editor.currentFloorData.width+' × '+editor.currentFloorData.height+' 格';
         $('transferLayer').value=editor.layerMod;
@@ -3729,12 +3864,13 @@ function showPanel(mode) {
         mode==='loc'?'X '+editor.mode.pos.x+'  Y '+editor.mode.pos.y:mode==='floor'||mode==='map'?editor.currentFloorId:'';
     $('fieldQuery').value='';
     all('#panels>*').forEach(el=>el.classList.toggle('shown',el===editor.mode.dom[mode]));
-    const nav=side || mode==='map' || mode==='appendpic' ? 'workspace':mode;
+    const nav=extension?'commonevent':side || mode==='map' || mode==='appendpic' ? 'workspace':mode;
     all('nav [data-mode]').forEach(el=>el.classList.toggle('active',el.dataset.mode===nav));
     if(grouped) forms.open(mode);
     else filterRows();
 }
 function panels() {
+    $('eventPanel').onchange=()=>editor.mode.change($('eventPanel').value);
     // 让原有快捷键和右键菜单同样能打开对应面板。绘图选材只切换画笔。
     const show=editor.mode.showMode;
     editor.mode.showMode=function(mode) {
@@ -3796,7 +3932,7 @@ function panels() {
     $('keys').onclick=e=>{if(e.target===$('keys')) $('keys').close()};
     $('pout').placeholder='粘贴二维数组，或导出所选图层查看数据。';
     inspector.addEventListener('click',e=>{
-        if(dirty()&&e.target.matches('#newMap,#createNewMaps,#changeFloorSize button,#changeFloorId button,#deleteMap,#clearMapButton')) {
+        if(dirty()&&e.target.matches('#newMap,#createNewMaps,#changeFloorId button,#deleteMap,#clearMapButton')) {
             e.stopPropagation();
             status('地图有未保存的修改，请先保存再管理楼层。','problem');
         }
@@ -3833,7 +3969,8 @@ function organizeTools() {
         '<div class="formLine"><label>起始编号<i data-mount="newMapsFrom"></i></label><label>结束编号<i data-mount="newMapsTo"></i></label>',
         '<label>宽度（格）<i data-mount="newMapsWidth"></i></label><label>高度（格）<i data-mount="newMapsHeight"></i></label></div>',
         '<div class="toolActions"><label><i data-mount="newMapsStatus"></i>沿用当前楼层属性</label><i data-mount="createNewMaps"></i></div></div></section>',
-        '<section><h3>'+icon('map')+'导入与导出<select id="transferLayer" aria-label="导入导出图层"></select><span id="mapSize"></span></h3>',
+        '<section><h3>'+icon('resize')+'当前地图<span id="mapSize"></span><button id="resizeFromManager">调整地图大小</button></h3></section>',
+        '<section><h3>'+icon('map')+'导入与导出<select id="transferLayer" aria-label="导入导出图层"></select></h3>',
         '<div role="status" id="mapFeedback"></div>',
         '<i data-mount="pout"></i><div class="toolActions"><span>只替换所选图层。导入后可撤销，保存地图后写入文件。</span>',
         '<i data-mount="exportMap"></i><i data-mount="importMap"></i></div></section>',
@@ -5028,7 +5165,7 @@ function interactions() {
     const commands={p:'line',r:'rectangle',i:'fill',q:'pick',e:'erase'};
     document.addEventListener('keydown',e=>{
         if($('workshopSearch').open||editor_multi.id||editor.uievent?.isOpen||e.isComposing) return;
-        if($('batchDialog').open) {
+        if($('batchDialog').open || $('resizeDialog').open) {
             if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s') e.preventDefault();
             e.stopPropagation();
             return;
@@ -5126,13 +5263,14 @@ function openSearchResult(hit,term,dialog) {
     if(hit.mode) editor.mode.change(hit.mode);
     else closePanel();
     if(hit.control) {
-        if(['batchItems','batchEnemies'].includes(hit.control)) return $(hit.control).click();
+        if(['batchItems','batchEnemies','resizeMap'].includes(hit.control)) return $(hit.control).click();
         const control=$(hit.control);
         control.scrollIntoView({block:'nearest'});
         control.focus({preventScroll:true});
         control.animate([{outline:'2px solid var(--accent)'},{outline:'2px solid transparent'}],1800);
     } else if(hit.field) forms.locateResult(hit,term);
 }
+let openResize;
 function start(saves) {
     $('projectName').textContent=core.firstData.title;
     forms.initBlocks();
@@ -5144,7 +5282,7 @@ function start(saves) {
     const recordStroke=mapHistory();
     interactions();
     trackChanges(recordStroke);
-    installLiveFloors({refreshFloors,status,dirty,rememberFloor:saves.rememberFloor});
+    openResize=installLiveFloors({refreshFloors,status,dirty,rememberFloor:saves.rememberFloor});
     installLiveAssets({refreshAssets,status});
     installLiveTables();
     installBatchItems({tiles,drawTile,status,labels:forms.searchMeta.sideLabels,refresh:table=>{

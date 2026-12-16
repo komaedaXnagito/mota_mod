@@ -1,5 +1,5 @@
 // 与 fs.js 的回调约定一致。所有路径都相对于用户亲自选定的工程目录。
-function createEditorLocalFS(root, onChange) {
+function createEditorLocalFS(root, onChange, resolveFile) {
     'use strict';
 
     function normalize(path, allowRoot = false) {
@@ -7,7 +7,8 @@ function createEditorLocalFS(root, onChange) {
         const parts = path.split(/[\\/]/).filter(name => name && name !== '.');
         if ((!allowRoot && !parts.length) || parts.some(name => name.trimEnd() === '..'))
             throw Error('路径不能指向工程根目录或上级目录');
-        return parts.join('/');
+        const normalized = parts.join('/');
+        return !allowRoot && resolveFile ? resolveFile(normalized) : normalized;
     }
 
     async function directory(path, create = false) {
@@ -106,6 +107,7 @@ function createEditorLocalFS(root, onChange) {
 
     return {
         getFile,
+        resolveFile,
         whenIdle: () => pending,
         readFile(path, encoding, callback) {
             request(path, () => read(path, encoding), callback);

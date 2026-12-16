@@ -158,10 +158,10 @@ function installLiveFloors(hooks) {
     }
 
     // 初始楼层移动或被移除时仅修正发生变化的出生坐标。
-    function spawnChanges(floor, dx = 0, dy = 0) {
+    function spawnChanges(floor, target = data.firstData.hero.loc) {
         const loc = data.firstData.hero.loc, actions = [];
-        for (const [axis, offset, size] of [['x', dx, floor.width], ['y', dy, floor.height]]) {
-            const next = Math.max(0, Math.min(size - 1, loc[axis] + offset));
+        for (const [axis, size] of [['x', floor.width], ['y', floor.height]]) {
+            const next = Math.max(0, Math.min(size - 1, target[axis]));
             if (loc[axis] !== next)
                 actions.push(['change', "['firstData']['hero']['loc']['" + axis + "']", next]);
         }
@@ -188,7 +188,9 @@ function installLiveFloors(hooks) {
         if (missing.length) {
             const names = new Set(await listFiles());
             for (const id of missing) {
-                if (!names.has(id + '.js')) throw Error('找不到楼层文件 ' + id + '.js');
+                const path = 'project/floors/' + id + '.js';
+                const filename = (editor.fs.resolveFile?.(path) || path).split('/').pop();
+                if (!names.has(filename)) throw Error('找不到楼层文件 ' + id + '.js');
             }
         }
         const floors = await Promise.all(missing.map(readFloor));
@@ -262,36 +264,10 @@ function installLiveFloors(hooks) {
         return '已改名为 ' + id + '，保留原文件，请检查其他楼层对 ' + old + ' 的引用';
     }
 
-    async function resize() {
-        const inputs = Array.from($('changeFloorSize').querySelectorAll('input'));
-        const [width, height, x, y] = inputs.map(number);
-        if (Math.min(width, height) < core.__SIZE__ || x < 0 || y < 0)
-            throw Error('宽高不得小于 ' + core.__SIZE__ + '，偏移量不得小于 0');
-        const old = editor.currentFloorData, floor = core.clone(old);
-        const dx = width < old.width ? -x : x, dy = height < old.height ? -y : y;
-        floor.width = width;
-        floor.height = height;
-        for (const name of editor.dom.maps) {
-            floor[name] = old[name]?.length ? Array.from({length: height}, (_, row) =>
-                Array.from({length: width}, (_, col) => old[name][row - dy]?.[col - dx] || 0)) : [];
-        }
-        const fields = Object.keys(editor.file.comment._data.floors._data.loc._data);
-        for (const key of new Set([...fields, 'beforeBattle', 'cannotMoveIn'])) {
-            if (!old[key]) continue;
-            floor[key] = {};
-            for (const [pos, value] of Object.entries(old[key])) {
-                const [a, b] = pos.split(',').map(Number);
-                const nx = a + dx, ny = b + dy;
-                if (nx >= 0 && nx < width && ny >= 0 && ny < height)
-                    floor[key][nx + ',' + ny] = value;
-            }
-        }
-        for (const key of ['upFloor', 'downFloor', 'flyPoint']) {
-            const pos = floor[key];
-            if (Array.isArray(pos) && pos.length === 2) { pos[0] += dx; pos[1] += dy; }
-        }
+    async function resize({floor, spawn}, dx, dy) {
+        const old = editor.currentFloorData;
         const ready = prepare(floor);
-        const changes = data.firstData.floorId === floor.floorId ? spawnChanges(floor, dx, dy) : [];
+        const changes = spawn ? spawnChanges(floor, spawn) : [];
         await saveFloor(floor);
         if (changes.length) {
             try { await saveSettings(changes); }
@@ -301,18 +277,20 @@ function installLiveFloors(hooks) {
                 throw error;
             }
         }
-        inputs[2].value = inputs[3].value = '0';
+        // 写盘成功后才切换到新图。重新进入同层会重建画布、缩略图和撤销历史。
+        editor.uifunctions.unhighlightSaveFloorButton();
+        delete editor.viewportLoc[floor.floorId];
+        editor.pos.x += dx;
+        editor.pos.y += dy;
         publish(core.floorIds.slice(), [ready], floor.floorId);
-        const loc = data.firstData.hero.loc;
-        return '已调整为 ' + width + ' × ' + height +
-            (changes.length ? '，出生点已调整至 (' + loc.x + ', ' + loc.y + ')' : '') + '，请检查传送坐标';
+        return floor.floorId + ' 已调整并保存为 ' + floor.width + ' × ' + floor.height + ' 格' +
+            (changes.length ? '，出生点已调整至 (' + spawn.x + ', ' + spawn.y + ')' : '');
     }
 
     $('newMap').onclick = () => run(() => create(false));
     $('createNewMaps').onclick = () => run(() => create(true));
     $('deleteMap').onclick = () => run(remove);
     $('changeFloorId').querySelector('button').onclick = () => run(rename);
-    $('changeFloorSize').querySelector('button').onclick = () => run(resize);
 
     // 原版仅写楼层文件，地图绘制和缩略图还会从运行时地图读取地面与贴图。
     const editFloor = editor.file.editFloor;
@@ -357,4 +335,14 @@ function installLiveFloors(hooks) {
             return '楼层列表已更新';
         }, true);
     };
+    return installWorkshopResize({
+        dirty:hooks.dirty, status:hooks.status,
+        getSpawn:() => data.firstData.floorId === editor.currentFloorId ? data.firstData.hero.loc : null,
+        save:async (plan, dx, dy) => {
+            if (busy) throw Error('正在更新楼层，请稍后重试');
+            busy = true;
+            try { return await resize(plan, dx, dy); }
+            finally { busy = false; }
+        }
+    });
 }

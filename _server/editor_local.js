@@ -215,6 +215,20 @@ async function readWorkshopProject(root, template) {
     return {files, helpers, hasModernConfig};
 }
 
+// Windows 工程的楼层 ID 和实际文件名可能只差大小写。保留原 ID，读写均使用
+// 已授权目录中的真实文件名。精确匹配优先，多个候选时不能猜测要覆盖哪个文件。
+function workshopFloorPath(files, path) {
+    if (!path.startsWith('project/floors/') || files.has(path)) return path;
+    const key = path.toLowerCase();
+    let match;
+    for (const name of files.keys()) {
+        if (name.toLowerCase() !== key) continue;
+        if (match) throw Error('楼层文件名有歧义，' + path + ' 同时匹配 ' + match + ' 和 ' + name);
+        match = name;
+    }
+    return match || path;
+}
+
 // 本地模式下把所选工程的路径映射为 Blob URL，避免从静态站加载同名素材。
 // 经典脚本仍由浏览器正常执行，保留 onload 顺序、脚本文件名和插件报错行号。
 function installWorkshopFiles(win, root, catalog, onFailure) {
@@ -245,7 +259,8 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         if (file) files.set(path, file);
         else files.delete(path);
     }
-    const fs = createEditorLocalFS(root, changed);
+    const resolveFile = path => workshopFloorPath(files, path);
+    const fs = createEditorLocalFS(root, changed, resolveFile);
     win.fs = fs;
     if (win !== window) {
         // 老版扩展用 instanceof Array 判断读取结果。
@@ -253,15 +268,15 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         fs.readdir = (path, cb) => read(path, (err, list) => cb(err, list && win.Array.from(list)));
     }
     function urlFor(value, from) {
-        const path = pathOf(value, from);
+        const path = resolveFile(pathOf(value, from));
         if (!path) return value;
         if (urls.has(path)) return urls.get(path);
         if (path === '__all_floors__.js' || path === '__all_animates__') {
             const floors = path === '__all_floors__.js';
             const parts = [];
             for (const id of floors ? win.main.floorIds : win.core.animates) {
-                const name = floors ? 'project/floors/' + id + '.js' : 'project/animates/' + id + '.animate';
-                if (!files.has(name) && floors) onFailure(Error('无法加载楼层 ' + name));
+                const name = floors ? resolveFile('project/floors/' + id + '.js') : 'project/animates/' + id + '.animate';
+                if (!files.has(name) && floors) throw Error('无法加载楼层 ' + name);
                 if (parts.length) parts.push(floors ? '\n;\n' : '@@@~~~###~~~@@@');
                 parts.push(files.get(name) || '');
             }
@@ -270,7 +285,7 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         if (files.has(path)) {
             let file = files.get(path);
             // Chrome 在异常栈中会省略 Blob URL 的片段，给插件保留可定位的原文件名。
-            if (path.endsWith('.js')) {
+            if (/\.js$/i.test(path)) {
                 const source = path === 'project/plugins.js' ? '\n//# sourceURL=' + new URL(path, base).href + '\n' : '';
                 file = new Blob([file, source], {type:'text/javascript'});
             }
@@ -290,7 +305,16 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         [win.HTMLLinkElement.prototype,'href'],
         [win.HTMLMediaElement.prototype,'src'], [win.HTMLVideoElement.prototype,'poster']]) {
         const prop = Object.getOwnPropertyDescriptor(proto, attr);
-        Object.defineProperty(proto, attr, {...prop, set(value) { prop.set.call(this, urlFor(value)); }});
+        Object.defineProperty(proto, attr, {...prop, set(value) {
+            let url;
+            try { url = urlFor(value); }
+            catch (error) {
+                // 不执行缺层的合并脚本，避免引擎继续初始化后又报 beforeBattle 未定义。
+                if (proto !== win.HTMLScriptElement.prototype) throw error;
+                return onFailure(error);
+            }
+            prop.set.call(this, url);
+        }});
     }
 
     // 工程自带的经典 Worker 可能继续用相对路径 importScripts。Blob 本身没有可用的相对基址。
@@ -333,6 +357,16 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
     doc.addEventListener('load', event => {
         const el = event.target;
         if (el.tagName !== 'SCRIPT') return;
+        // 本地试玩没有样板 Node 服务。仅跳过同时轮询这两个端点的旧版热重载插件，
+        // 以免向静态站或 file:/// 发送 POST。编辑器中的插件原文和同名自定义插件保持不变。
+        if (win !== window && el.src === urls.get('project/plugins.js')) {
+            const plugins = win.plugins_bb40132b_638b_4a9f_b028_d3fe47acc8d1;
+            if (typeof plugins?.hotReload === 'function') {
+                const source = Function.prototype.toString.call(plugins.hotReload);
+                if (/['"]\/reload['"]/.test(source) && /['"]\/hotReload['"]/.test(source))
+                    plugins.hotReload = null;
+            }
+        }
         if (el.src === urls.get('libs/core.js') && win.core?.platform) {
             // 旧引擎把是否可以导入/导出文件等同于 HTTP。目录已授权，只接管初始化时的那次赋值。
             Object.defineProperty(win.core.platform, 'isOnline', {
@@ -411,7 +445,7 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
         for (const dir of ['project', 'project/floors']) {
             const names = await new Promise((resolve, reject) =>
                 fs.readdir(dir, (err, list) => err ? reject(Error(err)) : resolve(list)));
-            for (const name of names) if (name.endsWith('.js')) paths.push(dir + '/' + name);
+            for (const name of names) if (/\.js$/i.test(name)) paths.push(dir + '/' + name);
         }
         async function refresh() {
             while (paths.length) {

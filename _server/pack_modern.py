@@ -107,7 +107,7 @@ def build_entry(html):
     for path in ENTRY_PATHS:
         html = html.replace("_server/" + path, "editor-modern/" + path)
     for name in ("editor_local_fs.js", "editor_local.js", "editor_download.js", "editor_zip.js",
-                 "editor_search.js", "editor_search_data.js",
+                 "editor_search.js", "editor_search_data.js", "editor_resize.js", "editor_resize_data.js",
                  "editor_property_fields.js", "editor_item_changes.js", "editor_enemy_changes.js",
                  "editor_batch_items.js", "editor_flow_selection.js", "editor_block_selection.js",
                  "editor_map_selection.js", "editor_merge.js", "editor_write_guard.js", "editor_project_saves.js",

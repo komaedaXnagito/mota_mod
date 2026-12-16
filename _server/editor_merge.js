@@ -13,12 +13,28 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         if (node.computed && node.property.type === 'Literal') return node.property.value;
     };
 
-    function read(text) {
+    function read(text, diskTarget) {
         let statements;
         try {
             statements = parser.parse(text, {ecmaVersion:'latest', sourceType:'script'}).body
                 .filter(s => s.type !== 'EmptyStatement');
         } catch (err) { invalid(err.message); }
+        // 部分工程在插件表前后声明了辅助函数。编辑器只序列化插件表，
+        // 读磁盘和校验合并结果时用本页的变量名定位，保留辅助函数的源码区间。
+        if (file === 'plugins.js' && diskTarget && statements.length > 1) {
+            const names = new Set();
+            statements = statements.filter(stmt => {
+                if (stmt.kind !== 'var' || stmt.declarations.length !== 1)
+                    invalid('插件表外只支持独立的 var 函数声明');
+                const {id, init} = stmt.declarations[0];
+                if (id.type !== 'Identifier' || names.has(id.name)) invalid('插件文件中的变量名不明确或重复');
+                names.add(id.name);
+                if (id.name === diskTarget) return true;
+                if (init?.type !== 'FunctionExpression' || init.async || init.generator)
+                    invalid('插件表外只支持普通辅助函数');
+                return false;
+            });
+        }
         if (statements.length !== 1) invalid('需要唯一的数据声明或楼层赋值');
         const stmt = statements[0], decl = stmt.declarations?.[0], expr = stmt.expression;
         let target, data, floor = false;
@@ -108,7 +124,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
     }
 
     const base = read(baseText), local = localText === baseText ? base : read(localText);
-    const disk = diskText === baseText ? base : diskText === localText ? local : read(diskText);
+    const disk = diskText === baseText ? base : diskText === localText ? local : read(diskText, base.target);
     if (base.target !== local.target || base.target !== disk.target) invalid('变量名或楼层 ID 已改变');
     const keys = (a, b) => new Set([...(a?.fields.keys() || []), ...b.fields.keys()]);
     function same(a, b) {
@@ -249,6 +265,6 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         offset = edit.end;
     }
     text += diskText.slice(offset);
-    if (edits.length) read(text);
+    if (edits.length) read(text, base.target);
     return result(text);
 }
