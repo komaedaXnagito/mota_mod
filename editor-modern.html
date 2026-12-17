@@ -209,18 +209,21 @@ body {
 #assetTabs button.active {color:var(--accent)}
 #assetTabs .ico {width:14px;height:14px}
 #library {padding:0 15px 15px}
-.groupHead {display:flex;align-items:center;gap:6px;height:41px;font-size:13px}
+#library,.floatingTiles {overflow-anchor:none;scrollbar-gutter:stable}
+.groupHead {position:sticky;top:0;z-index:1;background:var(--surface);display:flex;align-items:center;gap:6px;height:41px;font-size:13px}
 .groupHead strong {font-weight:600}
-.groupHead small {color:var(--muted);font:12px var(--mono)}
-.groupHead button {font-size:12px;min-height:23px;color:var(--muted);padding:3px 0 3px 8px;gap:2px;margin-left:auto}
+.groupHead small {color:var(--muted);font:12px var(--mono);margin-right:auto}
+.groupHead button {font-size:12px;min-height:26px;color:var(--muted);padding:3px 4px;gap:3px}
 .groupHead .ico {width:14px;height:14px}
-.palette {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-.palette .tile {position:relative;aspect-ratio:1;min-width:0;min-height:0;padding:0;background:var(--raised);
+.assetSection {margin:0;padding:0}
+.assetSection>.palette {position:relative;overflow:hidden}
+.palette .tile {position:absolute;min-width:0;min-height:0;padding:0;background:var(--raised);
     border:1px solid var(--edge);border-radius:7px;overflow:hidden}
 .palette .tile:hover:not(:disabled) {border-color:var(--num);background:var(--hover)}
 .palette .tile.active,.palette .tile.active:hover {border:2px solid var(--accent);background:var(--wash)}
-.tile canvas,#sample {width:32px;height:32px;image-rendering:pixelated}
-.tile .pin {position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#ffcb65;box-shadow:0 0 2px #181b22}
+.tile canvas,.tile .sheetTile,#sample {width:32px;height:32px;image-rendering:pixelated;pointer-events:none}
+.tile .sheetTile {background-repeat:no-repeat;flex:none}
+.tile.pinned:after {content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#ffcb65;box-shadow:0 0 2px #181b22}
 #selection {gap:10px;min-height:63px;padding:9px 15px}
 #selection strong,#selection small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #selection strong {font-size:13px;font-weight:600}
@@ -555,7 +558,6 @@ body {
     .topbar nav .ico,#dimensions,#keysBtn,.statusbar a,.statusbar .sep:last-of-type {display:none}
     .brand {font-size:17px}
     .mapbar .sep {margin:0 3px}
-    .palette {gap:5px}
     #tools {left:9px}
     #pan {left:90px}
     #assetTabs {gap:2px}
@@ -1317,6 +1319,9 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
     #workshopSearch header {padding:10px;gap:5px}
 }
 </style>
+<link rel="stylesheet" href="_server/css/editor_asset_layout.css">
+<link rel="stylesheet" href="_server/css/editor_asset_panels.css">
+<link rel="stylesheet" href="_server/css/editor_asset_stamps.css">
 </head>
 <body>
 <div id="loading">正在载入魔塔工程…</div>
@@ -1497,12 +1502,15 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
             <button data-category="all" class="active">全部</button>
             <button data-category="recent" title="按最近使用或使用次数排序">最近</button>
             <button data-category="star" title="右键图块可收藏">收藏</button>
+            <button data-category="stamps" title="已保存的组合素材">组合</button>
             <button data-category="sheet" title="完整原图，可框选额外素材">原图</button>
         </div>
         <div id="library" class="scroll"></div>
         <div id="selection" class="railFoot" hidden>
             <canvas id="sample" width="32" height="32"></canvas>
             <div class="details"><strong></strong><small></small></div>
+            <button id="saveStamp" hidden>保存组合</button>
+            <button class="square" id="locateTile" data-icon="target" title="定位到素材原图" hidden></button>
             <button class="square" id="markTile" data-icon="star" title="收藏图块"></button>
             <button class="square" id="editTile" data-icon="tune" title="图块属性 (C)"></button>
         </div>
@@ -1599,6 +1607,23 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
             <button type="button" onclick="this.closest('dialog').close()">取消</button>
             <button id="entryConfirm" type="submit"></button>
         </div>
+    </form>
+</dialog>
+<dialog id="stampDialog" aria-labelledby="stampHeading">
+    <form>
+        <h2 id="stampHeading">保存组合素材</h2>
+        <div class="stampSummary">
+            <canvas width="160" height="160"></canvas>
+            <div><strong></strong><small></small></div>
+        </div>
+        <label for="stampName">组合名称</label>
+        <input id="stampName" type="text" required maxlength="80" autocomplete="off" autofocus>
+        <p role="status">保存在当前工程的「组合」中。</p>
+        <footer>
+            <button type="button" id="stampRemove">删除组合</button>
+            <button type="button" id="stampCancel">取消</button>
+            <button type="submit" id="stampConfirm">保存</button>
+        </footer>
     </form>
 </dialog>
 <dialog id="resizeDialog" aria-labelledby="resizeHeading">
@@ -1714,6 +1739,14 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <script src="_server/editor_resize.js"></script>
 <script src="_server/editor_floor_live.js"></script>
 <script src="_server/editor_assets_live.js"></script>
+<script src="_server/editor_asset_layout.js"></script>
+<script src="_server/editor_asset_grid.js"></script>
+<script src="_server/editor_asset_sheets.js"></script>
+<script src="_server/editor_asset_panels.js"></script>
+<script src="_server/editor_stamp_store.js"></script>
+<script src="_server/editor_asset_stamps.js"></script>
+<script src="_server/editor_asset_sections.js"></script>
+<script src="_server/editor_asset_library.js"></script>
 <script src="_server/editor_search_data.js"></script>
 <script src="_server/editor_search.js"></script>
 <script src="_server/editor_property_fields.js"></script>
@@ -1775,6 +1808,9 @@ const paths = {
     grid:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
     history:'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2',
     panel:'M3 4h18v16H3zM9 4v16',down:'m6 9 6 6 6-6',up:'m6 15 6-6 6 6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
+    float:'M14 3h7v7M21 3l-8 8M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+    dock:'M3 4h18v16H3zM15 4v16M6 12h6m-3-3 3 3-3 3',
+    grip:'M8 6h.3M8 12h.3M8 18h.3M15 6h.3M15 12h.3M15 18h.3',
     foot:'M4 11c0-3 0-8 3-8s4 5 3 8l-1 2H5zM5 16h4v2a2 2 0 0 1-4 0zM14 13c-1-3 0-8 3-8s3 5 3 8l-1 2h-4zM15 18h4v2a2 2 0 0 1-4 0z',
     box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10',
     pointer:'m4 3 17 9-8 2-4 7z',pencil:'M4 15 16 3q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5M4 15l5 5',
@@ -1800,7 +1836,6 @@ all('[data-icon]').forEach(node => {
     node.insertAdjacentHTML('afterbegin',icon(node.dataset.icon));
     if (node.title) node.setAttribute('aria-label',node.title);
 });
-const isNarrow=()=>innerWidth<=760;
 const themeKey='mota.workshop.light';
 function theme(light) {
     document.documentElement.classList.toggle('light',light);
@@ -1957,7 +1992,7 @@ const floorRows=new Map(), tiles=new Map(), groups=new Map();
 const panelNames={map:'楼层管理',loc:'地图选点',enemyitem:'图块属性',floor:'楼层属性',tower:'全塔属性',
     functions:'脚本编辑',appendpic:'追加素材',commonevent:'公共事件',plugins:'插件编写'};
 const defaults='单击地图选点，双击拾取图块，右键打开菜单';
-let activePanel='', tool='select', lastTile, category='all', group='';
+let activePanel='', tool='select', lastTile, assetLibrary;
 let tileOrigin=null;
 let favoriteKey, favorites, thumbObserver, updating=false;
 function status(text=defaults,kind='') {
@@ -1993,6 +2028,8 @@ function trackChanges(recordStroke) {
                 if(tile.images==='items') core.material.items=core.items.getItems();
                 else core.material.enemys=core.enemys.getEnemys();
                 core.status.number2Block={};
+                assetLibrary?.refresh();
+                updateSelection();
                 // 失焦保存可能晚于「返回选点」，只更新仍在显示的名称，避免重建表单打断输入。
                 const label=inspector.querySelector('.sideSummary [data-tile-name]');
                 if(activePanel==='loc'&&label&&label.dataset.tileName===tile.id) label.textContent=tileName(tile);
@@ -2040,7 +2077,7 @@ function trackChanges(recordStroke) {
         if (!updating) requestAnimationFrame(()=>{
             updating=false;
             paintFloor(editor.currentFloorId);
-            if (category==='recent') renderTiles();
+            assetLibrary?.refreshRecent();
             syncState();
         });
         updating=true;
@@ -3919,13 +3956,7 @@ function panels() {
     $('saveFloor').addEventListener('click',()=>{
         if(activePanel&&!editor.mode.mode) editor.mode.onmode(activePanel);
     });
-    $('railToggle').onclick=()=>{
-        if(studio.classList.contains('focus')) $('focus').click();
-        studio.classList.toggle('leftOpen');
-        studio.classList.remove('assetsOpen');
-        if(studio.classList.contains('leftOpen')) locateFloor();
-    };
-    $('closeFloors').onclick=()=>studio.classList.remove('leftOpen');
+    installWorkshopAssetLayout({studio,locateFloor,icon});
     $('closeAssets').onclick=()=>studio.classList.remove('assetsOpen');
     $('assetToggle').onclick=()=>{studio.classList.toggle('assetsOpen');studio.classList.remove('leftOpen');closePanel()};
     $('keysBtn').onclick=()=>$('keys').showModal();
@@ -4202,110 +4233,32 @@ function favorite(info) {
     if (favorites.has(info.id)) favorites.delete(info.id);
     else favorites.add(info.id);
     localStorage.setItem(favoriteKey,JSON.stringify([...favorites]));
-    renderTiles();
-    updateSelection();
-}
-function tileButton(info) {
-    const btn=document.createElement('button');
-    btn.className='tile';
-    btn.dataset.tile=info.id;
-    btn.dataset.hint=tileName(info)+'  ·  #'+info.idnum+'\n'+info.id+'  ·  '+info.images+(info.y==null?'':' ['+info.y+']');
-    btn.setAttribute('aria-label',tileName(info)+' '+info.id);
-    const pinned=category==='recent'?editor.uivalues.lastUsed.some(v=>v.id===info.id&&v.istop):favorites.has(info.id);
-    btn.innerHTML='<canvas width="32" height="32"></canvas>'+(pinned?'<i class="pin"></i>':'');
-    drawTile(btn.firstChild,info);
-    btn.onclick=()=>{
-        closePanel();
-        selectTile(info);
-        studio.classList.remove('assetsOpen');
-        status(category==='recent'?'双击查看属性，右键置顶或取消置顶。':'双击素材查看属性，右键收藏。按 Esc 退出绘制。');
-    };
-    btn.ondblclick=()=>editor.mode.change('enemyitem');
-    btn.oncontextmenu=e=>{
-        e.preventDefault();
-        if(category==='recent') {
-            const recent=editor.uivalues.lastUsed.find(v=>v.id===info.id);
-            if(recent) {
-                recent.istop=recent.istop?0:1;
-                editor.config.set('lastUsed',editor.uivalues.lastUsed);
-                editor.updateLastUsedMap();
-                renderTiles();
-            }
-        } else favorite(info);
-    };
-    return btn;
-}
-function renderTiles() {
-    const library=$('library'), query=$('tileQuery').value.trim().toLowerCase().replace(/史来姆/g,'史莱姆');
-    const byNumber=/^#\d+$/.test(query);
-    library.replaceChildren();
-    const sheet=category==='sheet';
-    $('right').hidden=!sheet;
-    all('[data-category]').forEach(btn=>btn.classList.toggle('active',btn.dataset.category===category));
-    if(sheet) {
-        $('tileQuery').value='';
-        $('tileQuery').placeholder='输入关键词返回图块搜索';
-        status('可在原图上框选额外素材，再到地图上平铺。');
-        return;
-    }
-    $('tileQuery').placeholder='搜索名称、ID 或编号';
-    let sets=groups;
-    if(category==='recent') {
-        const frequent=editor.uivalues.lastUsedType==='frequent';
-        sets=new Map([[frequent?'最常使用':'最近使用',editor.uivalues.lastUsed.map(info=>tiles.get(info.id)).filter(Boolean)]]);
-    } else if(category==='star') {
-        sets=new Map([['我的收藏',[...favorites].map(id=>tiles.get(id)).filter(Boolean)]]);
-    }
-    let found=0;
-    for(const [name,items] of sets) {
-        if(group && name!==group) continue;
-        const matching=items.filter(v=>byNumber?'#'+v.idnum===query:
-            !query||[tileName(v),v.id,v.idnum,name].join(' ').toLowerCase().replace(/史来姆/g,'史莱姆').includes(query));
-        if(!matching.length) continue;
-        found+=matching.length;
-        const heading=document.createElement('div');
-        heading.className='groupHead';
-        heading.innerHTML='<strong>'+name+'</strong><small>'+matching.length+'</small>';
-        const limit=category==='all' && !query && !group ? 10:Infinity;
-        if(group || matching.length>limit) {
-            const more=document.createElement('button');
-            more.innerHTML=group?icon('left')+'全部分类':'更多'+icon('right');
-            more.onclick=()=>{group=group?'':name;renderTiles();library.scrollTop=0};
-            heading.append(more);
-        }
-        if(category==='recent') {
-            const sort=document.createElement('button');
-            sort.textContent=editor.uivalues.lastUsedType==='frequent'?'按时间':'按次数';
-            sort.onclick=()=>{
-                editor.setLastUsedType(editor.uivalues.lastUsedType==='frequent'?'recent':'frequent');
-                editor.config.set('lastUsedType',editor.uivalues.lastUsedType);
-                renderTiles();
-            };
-            const clear=document.createElement('button');
-            clear.textContent='清除';
-            clear.onclick=()=>{$('clearLastUsedBtn').click();renderTiles()};
-            heading.append(sort,clear);
-        }
-        const box=document.createElement('div');
-        box.className='palette';
-        matching.slice(0,limit).forEach(info=>box.append(tileButton(info)));
-        library.append(heading,box);
-    }
-    if(!found) {
-        library.innerHTML='<p class="blank"></p>';
-        library.firstChild.textContent=query?'没有匹配的图块':category==='star'?'右键点击素材即可收藏':'尚无使用记录';
-    }
+    assetLibrary.refreshFavorites();
     updateSelection();
 }
 function updateSelection() {
     const info=selectBox.isSelected()?editor.info:null;
     const chosen=!!info && !!info.images;
+    const size=info?.isTile ? editor.uivalues.tileSize : [1,1];
     $('selection').hidden=!chosen;
-    all('#library [data-tile]').forEach(b=>b.classList.toggle('active',chosen&&b.dataset.tile===info.id));
+    assetLibrary?.select(chosen ? info.id : null,size);
     if(!chosen) return;
-    drawTile($('sample'),info);
-    $('selection').querySelector('strong').textContent=tileName(info);
-    $('selection').querySelector('small').textContent=info.id?info.id+' · '+info.idnum:info.images;
+    const multiple=size[0]>1 || size[1]>1;
+    $('locateTile').hidden=!info.isTile;
+    $('markTile').hidden=$('editTile').hidden=multiple;
+    $('saveStamp').hidden=!multiple;
+    if(multiple) {
+        const ctx=$('sample').getContext('2d'), scale=32/Math.max(...size);
+        const width=size[0]*scale, height=size[1]*scale;
+        ctx.clearRect(0,0,32,32);
+        ctx.drawImage(core.material.images.tilesets[info.images],info.x*32,info.y*32,
+            size[0]*32,size[1]*32,(32-width)/2,(32-height)/2,width,height);
+    } else drawTile($('sample'),info);
+    const stamp=multiple && assetLibrary?.currentStamp();
+    $('selection').querySelector('strong').textContent=multiple ? stamp?.name || info.images : tileName(info);
+    $('selection').querySelector('small').textContent=multiple ? size.join(' × ')+' 格 · '+info.id :
+        info.id?info.id+' · '+info.idnum:info.images;
+    $('saveStamp').textContent=stamp?'管理组合':'保存组合';
     $('markTile').classList.toggle('starred',favorites.has(info.id));
     $('markTile').disabled=!info.id;
 }
@@ -4314,11 +4267,14 @@ function assets() {
     const select=editor.setSelectBoxFromInfo;
     editor.setSelectBoxFromInfo=function(info,scroll) {
         const pos=editor.pos;
+        editor.uivalues.tileSize=[1,1];
         select.call(this,info,scroll);
         editor.pos=pos;
     };
     favoriteKey='mota.workshop.tiles.'+core.firstData.name;
     favorites=new Set(JSON.parse(localStorage.getItem(favoriteKey)||'[]'));
+    assetLibrary=installWorkshopAssetLibrary({studio,icon,groups,tiles,favorites,tileName,drawTile,
+        favorite,selectTile,closePanel,status,updateSelection});
     refreshAssets();
     bindAssetTools();
 }
@@ -4344,24 +4300,10 @@ function refreshAssets({oldId,newId}={}) {
     prioritize('道具',['yellowKey','blueKey','redKey','redPotion','bluePotion','redGem','blueGem','greenGem','book','fly']);
     prioritize('怪物',['greenSlime','redSlime','bat','skeleton','priest','skeletonSoldier','blackSlime','juniorGuard','redBat','skeletonCaptain']);
     if(lastTile?.id) lastTile=tiles.get(lastTile.id===oldId?newId:lastTile.id);
-    renderTiles();
+    assetLibrary.refresh();
+    updateSelection();
 }
 function bindAssetTools() {
-    all('[data-category]').forEach(btn=>btn.onclick=()=>{
-        category=btn.dataset.category;
-        group='';$('tileQuery').value='';
-        renderTiles();$('library').scrollTop=0;
-        if(category==='recent') status('右键点击最近使用的图块，可置顶或取消置顶。');
-    });
-    $('tileQuery').oninput=()=>{
-        group='';category='all';renderTiles();$('library').scrollTop=0;
-    };
-    $('tileQuery').onkeydown=e=>{
-        if(e.key==='Enter'&&!e.isComposing) {
-            $('library').querySelector('.tile')?.click();
-            e.target.blur();
-        }
-    };
     $('markTile').onclick=()=>favorite(editor.info);
     // 原素材面板以页面坐标判断鼠标是否落在横向滚动条上。
     const lib=$('iconLib');
@@ -4378,16 +4320,27 @@ function markTool(name) {
         btn.setAttribute('aria-pressed',btn.dataset.tool===name);
     });
 }
-function selectTile(info) {
-    editor.uivalues.tileSize=[1,1];
-    if(info===0 || ['pick','select','erase'].includes(tool)) editor.brushMod='line';
+function setStampSize(size) {
+    editor.uivalues.tileSize=size;
+    // 旧「原图」页与素材库共用选区，外框两侧各有 3px 的边框。
+    editor.dom.dataSelection.style.width=size[0]*32-6+'px';
+    editor.dom.dataSelection.style.height=size[1]*32-6+'px';
+}
+function selectTile(info,size=[1,1]) {
+    const wasMultiple=editor.uivalues.tileSize.some(n=>n>1);
+    const multiple=size.some(n=>n>1);
+    if(multiple) editor.brushMod='tileset';
+    else if(wasMultiple || info===0 || ['pick','select','erase'].includes(tool)) editor.brushMod='line';
     if(info) lastTile=info;
     editor.setSelectBoxFromInfo(info,true);
+    if(multiple) setStampSize(size);
+    document.querySelector('[name=brushMod][value="'+editor.brushMod+'"]').checked=true;
     selectBox.isSelected(true);
     markTool(info===0?'erase':editor.brushMod);
     updateSelection();
 }
 function setTool(name) {
+    if(name!=='tileset' && editor.uivalues.tileSize.some(n=>n>1)) setStampSize([1,1]);
     if(name==='select'||name==='pick') {
         selectBox.isSelected(false);
         markTool(name);
@@ -4399,7 +4352,7 @@ function setTool(name) {
         editor.brushMod=name;
         document.querySelector('[name=brushMod][value="'+name+'"]').checked=true;
         markTool(name);
-        if(name==='tileset') {category='sheet';renderTiles()}
+        if(name==='tileset') assetLibrary.showSheet();
         else status('正在绘制 '+tileName(editor.info)+'，按 Esc 结束。');
     }
     updateSelection();
@@ -4944,6 +4897,22 @@ function mapView() {
         markedRow.classList.add('highlight');
         cursor.style.left=pos.x*cell+'px';
         cursor.style.top=pos.y*cell+'px';
+        const info=editor.info;
+        const [w,h]=selectBox.isSelected() && info?.isTile ? ui.tileSize : [1,1];
+        const width=Math.min(cols-pos.x,w), height=Math.min(rows-pos.y,h);
+        cursor.style.width=width*cell+'px';
+        cursor.style.height=height*cell+'px';
+        const image=(w>1||h>1) && core.material.images.tilesets[info.images];
+        if(image?.src) {
+            cursor.style.backgroundImage='url('+JSON.stringify(image.src)+')';
+            cursor.style.backgroundOrigin='border-box';
+            cursor.style.backgroundSize=image.width*zoom+'px '+image.height*zoom+'px';
+            cursor.style.backgroundPosition=(-info.x*cell)+'px '+(-info.y*cell)+'px';
+            cursor.style.opacity='.78';
+        } else {
+            cursor.style.backgroundImage='';
+            cursor.style.opacity='';
+        }
         $('coords').lastElementChild.textContent='X '+pos.x+'   Y '+pos.y;
     }
     canvas.addEventListener('mousemove',updateHover);
@@ -5133,6 +5102,15 @@ function mapHistory() {
     return recordStroke;
 }
 function interactions() {
+    // 样板的 body_shortcut 会在每次按键前重置 tileSize。平移地图等操作应保留当前图集选区。
+    const shortcut=editor.dom.body.onkeydown;
+    editor.dom.body.onkeydown=function(e) {
+        const info=editor.info, size=editor.uivalues.tileSize;
+        const result=shortcut?.call(this,e);
+        if(info?.isTile && info===editor.info && selectBox.isSelected() && size.some(n=>n>1))
+            editor.uivalues.tileSize=size;
+        return result;
+    };
     // 保留表格定位和菜单收起，切换工具与面板不自动写盘。
     editor.dom.body.onmousedown=e=>{
         const row=e.target.closest('[id^="id_"]');
@@ -5153,7 +5131,7 @@ function interactions() {
     for(const event of ['mouseout','mousedown','scroll','keydown']) {
         studio.addEventListener(event,()=>hint.hidden=true,true);
     }
-    all('.search input').forEach(input=>input.addEventListener('keydown',e=>{
+    all('.search input:not(.assetWindow input)').forEach(input=>input.addEventListener('keydown',e=>{
         if(e.key==='Escape'&&!e.isComposing) {
             e.preventDefault();
             input.value='';
@@ -5164,6 +5142,8 @@ function interactions() {
     }));
     const commands={p:'line',r:'rectangle',i:'fill',q:'pick',e:'erase'};
     document.addEventListener('keydown',e=>{
+        if($('stampDialog').open || $('sectionOrderMenu')?.matches(':popover-open') ||
+            (e.key==='Escape' && document.querySelector('.sectionMoving'))) return;
         if($('workshopSearch').open||editor_multi.id||editor.uievent?.isOpen||e.isComposing) return;
         if($('batchDialog').open || $('resizeDialog').open) {
             if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s') e.preventDefault();
@@ -5171,6 +5151,7 @@ function interactions() {
             return;
         }
         const key=e.key.toLowerCase(), ctrl=e.ctrlKey||e.metaKey;
+        if(key==='escape' && e.target.closest('.atlasBoard.selecting')) return;
         if ($('keys').open||$('towerHelpBox').open||$('entryDialog').open) {e.stopPropagation();return}
         if(editor_blockly.id) {
             if(ctrl&&key==='s'&&inspector.classList.contains('blockView')) {
@@ -5212,7 +5193,7 @@ function interactions() {
         else if(key==='/') {
             closePanel();
             if(studio.classList.contains('focus')) $('focus').click();
-            if(isNarrow()) studio.classList.add('assetsOpen');
+            if(getComputedStyle($('assets')).position==='fixed') studio.classList.add('assetsOpen');
             $('tileQuery').select();
         } else if(!activePanel||inspector.classList.contains('side')) {
             if(commands[key]) document.querySelector('#tools [data-tool="'+commands[key]+'"]').click();
@@ -5289,6 +5270,8 @@ function start(saves) {
         if(table==='enemys') core.material.enemys=core.enemys.getEnemys();
         else core.material.items=core.items.getItems();
         core.status.number2Block={};
+        assetLibrary.refresh();
+        updateSelection();
         const images=editor.mode.info?.images;
         if(activePanel==='enemyitem'&&(images===table||table==='enemys'&&images==='enemy48')) editor.mode.change('enemyitem');
         editor.updateMap();

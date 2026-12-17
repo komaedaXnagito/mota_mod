@@ -1,0 +1,57 @@
+/* 固定楼层栏收起时保留它的网格槽位，抽屉模式由原有媒体查询接管。 */
+#studio.floorsCollapsed:not(.playing):not(.focus) {grid-template-columns:0 minmax(0,1fr) var(--right)}
+#studio.floorsCollapsed.playing {--playLeft:0px}
+#studio.floorsCollapsed #floors {visibility:hidden}
+#studio #closeFloors,#studio.floorsCollapsed #railToggle {display:inline-grid}
+#studio.floorsCollapsed #railToggle {color:var(--accent);background:var(--wash)}
+#floors .railHead strong {white-space:nowrap}
+@media (max-width:1320px) {
+    #floors .railHead {padding-inline:10px 5px;gap:4px}
+    #floors .railHead .count {padding-inline:3px}
+    #floors .railHead .square {width:26px}
+}
+
+/* 命中区在素材库内部。绝对定位时不会占用列表高度，也不会盖住地图的滚动条。 */
+#assets {position:relative}
+#assetResize {position:absolute;inset:0 auto 0 0;width:9px;cursor:col-resize;touch-action:none;z-index:2}
+#assetResize::before,#assetResize::after {content:"";position:absolute;left:0;width:2px}
+#assetResize::before {top:0;bottom:0}
+#assetResize::after {top:calc(50% - 22px);height:44px;left:2px;width:3px;border-radius:4px;background:var(--muted);opacity:.65}
+#assetResize:is(:hover,:focus-visible,.dragging) {outline:none}
+#assetResize:is(:hover,:focus-visible,.dragging)::before {background:var(--stroke)}
+#assetResize:is(:hover,:focus-visible,.dragging)::after {background:var(--accent);opacity:1}
+@media (max-width:760px) {
+    #assets {position:fixed}
+}
+
+/* 栏目标题在滚动时仍能收起，拖动手柄与选材区分开。 */
+#library .groupHead.sortable {gap:3px}
+#library .sectionGrip {padding:0;width:19px;flex:none;margin-left:-3px;cursor:grab;touch-action:none}
+#library .sectionGrip .ico {stroke-width:3;width:16px;height:16px}
+#library .sectionToggle {font-size:13px;color:var(--text);padding:3px 0;justify-content:flex-start;
+    min-width:0;flex:1;gap:4px}
+#library .sectionToggle small {margin-left:1px}
+#library .sectionToggle .ico {color:var(--muted)}
+#library .sectionToggle:hover,#library .sectionGrip:hover {color:var(--accent)}
+#library .groupHead.collapsed {border-bottom:1px solid var(--hair)}
+#library .groupHead.collapsed .sectionToggle {color:var(--secondary)}
+#library .groupHead[data-empty] {height:60px;padding-bottom:19px}
+#library .groupHead[data-empty]::after {content:attr(data-empty);position:absolute;left:37px;bottom:4px;
+    font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
+#library .groupHead.moving {opacity:.55;cursor:grabbing}
+#library .assetSection:is(.insertBefore,.insertAfter) {position:relative}
+#library .assetSection:is(.insertBefore,.insertAfter)::after {
+    content:"";position:absolute;left:0;right:0;height:2px;z-index:2;background:var(--accent);pointer-events:none}
+#library .insertBefore::after {top:0}
+#library .insertAfter::after {bottom:0}
+.sectionMoving {position:fixed;z-index:120;pointer-events:none;padding:5px 12px;box-shadow:var(--shade);
+    border-radius:6px;border:1px solid var(--accent);background:var(--wash);color:var(--accent);font-weight:600;font-size:13px}
+#sectionOrderMenu {position:fixed;inset:auto;margin:0;min-width:116px;padding:4px;
+    border:1px solid var(--edge);border-radius:8px;background:var(--surface);box-shadow:var(--shade);color:var(--text)}
+#sectionOrderMenu button {display:block;width:100%;text-align:left;padding-inline:12px;font-size:13px}
+@container (max-width:245px) {
+    #library .sectionToggle {gap:2px}
+    #library .sectionGrip {width:16px}
+    #library .sortable .assetMore .ico {display:none}
+    #library .sortable .assetFloat,#library .sortable .assetDock {padding-inline:2px}
+}

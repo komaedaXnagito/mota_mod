@@ -45,7 +45,8 @@ def download_manifest():
     assets = [AWESOMPLETE, "thirdparty/LICENSE.md", "thirdparty/acorn8.js", "thirdparty/LICENSE.acorn8.txt",
               "blockly/LICENSE", "blockly/NOTICE.md", *media, *("monaco/" + name for name in MONACO)]
     sources = [*ADAPTERS, "blockly/mota_renderer.js", "css/editor.css", "css/editor_color.css",
-               "css/editor_color_dark.css", "css/editor_play.css"]
+               "css/editor_color_dark.css", "css/editor_play.css", "css/editor_asset_layout.css",
+               "css/editor_asset_panels.css", "css/editor_asset_stamps.css"]
     # 部分静态站将 Markdown 渲染成 HTML。清单保留这两份许可的原文供离线包使用。
     notices = {name: (SERVER / name).read_bytes().decode("utf-8") for name in assets if name.endswith(".md")}
     return dict(assets=assets, sources=sources, notices=notices, patches=PATCHES, helpers=HELPERS,
@@ -108,6 +109,9 @@ def build_entry(html):
         html = html.replace("_server/" + path, "editor-modern/" + path)
     for name in ("editor_local_fs.js", "editor_local.js", "editor_download.js", "editor_zip.js",
                  "editor_search.js", "editor_search_data.js", "editor_resize.js", "editor_resize_data.js",
+                 "editor_asset_layout.js", "editor_asset_grid.js", "editor_asset_sheets.js",
+                 "editor_asset_panels.js", "editor_stamp_store.js", "editor_asset_stamps.js",
+                 "editor_asset_sections.js", "editor_asset_library.js",
                  "editor_property_fields.js", "editor_item_changes.js", "editor_enemy_changes.js",
                  "editor_batch_items.js", "editor_flow_selection.js", "editor_block_selection.js",
                  "editor_map_selection.js", "editor_merge.js", "editor_write_guard.js", "editor_project_saves.js",

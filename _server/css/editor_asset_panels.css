@@ -1,0 +1,77 @@
+/* 移出素材库的分类在地图上方独立滚动，弹窗、抽屉和属性编辑仍可正常打开。 */
+#assetWindows {position:fixed;inset:var(--top) 0 var(--foot);z-index:9;pointer-events:none}
+#inspector.sheet.side {z-index:11}
+.assetWindow {position:absolute;display:flex;flex-direction:column;min-width:0;min-height:0;pointer-events:auto;
+    border:1px solid var(--edge);border-radius:11px;background:var(--surface);overflow:hidden;
+    box-shadow:0 9px 32px #0003,0 2px 5px #0002}
+.assetWindow.front {border-color:var(--stroke);box-shadow:0 12px 36px #0004,0 2px 6px #0002}
+.assetWindow>header {flex:none;display:flex;gap:7px;align-items:center;height:43px;background:var(--bar);
+    border-bottom:1px solid var(--hair);cursor:grab;touch-action:none;padding:0 8px 0 10px}
+.assetWindow.dragging>header {cursor:grabbing}
+.assetWindow>header>.ico {stroke-width:3;color:var(--muted);width:15px}
+.assetWindow.front>header>.ico {color:var(--accent)}
+.assetWindow>header strong {font-size:14px;white-space:nowrap;font-weight:600}
+.assetWindow>header small {font:12px var(--mono);color:var(--muted);margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.assetWindow>header .square {width:26px;height:26px}
+.assetWindow>header .square .ico {width:16px;height:16px}
+.assetWindow>header .dock:hover {color:var(--error)}
+.assetWindow>.search {margin:10px 12px;height:32px}
+.assetWindow>.search .ico {width:15px}
+.assetWindow .floatingTiles {min-height:0;flex:1;overflow:auto;padding:0 9px 12px 12px;scrollbar-width:thin}
+.assetWindow.minimized {height:45px!important}
+.assetWindow.minimized>:not(header) {display:none}
+.assetWindow.minimized>header {border:0}
+.assetWindow>[data-edge] {position:absolute;touch-action:none;z-index:1}
+.assetWindow>[data-edge=n],.assetWindow>[data-edge=s] {height:6px;left:10px;right:10px;cursor:ns-resize}
+.assetWindow>[data-edge=w],.assetWindow>[data-edge=e] {width:5px;top:10px;bottom:10px;cursor:ew-resize}
+.assetWindow>[data-edge^=n] {top:0}
+.assetWindow>[data-edge^=s] {bottom:0}
+.assetWindow>[data-edge$=w] {left:0}
+.assetWindow>[data-edge$=e] {right:0}
+.assetWindow>:is([data-edge=nw],[data-edge=se]) {width:12px;height:12px;cursor:nwse-resize}
+.assetWindow>:is([data-edge=sw],[data-edge=ne]) {width:12px;height:12px;cursor:nesw-resize}
+.assetWindow>[data-edge=se] {background:repeating-linear-gradient(135deg,transparent 0 2px,var(--muted) 2px 3px);
+    clip-path:polygon(100% 0,100% 100%,0 100%)}
+.assetWindow>[data-edge=se]:hover {background-color:var(--stroke)}
+.groupHead .assetFloat {color:var(--accent)}
+.groupHead .assetDock {color:var(--accent);background:var(--wash)}
+.groupHead.detached {border-bottom:1px solid var(--hair)}
+/* 图集保留原文件的行列，选框只覆盖边缘，图块之间没有边框或留白。 */
+.atlasBar {height:var(--atlasBar);display:flex;align-items:center;gap:6px;background:var(--surface);
+    position:sticky;top:var(--atlasHead);z-index:1}
+.atlasBar select {min-width:0;flex:1;height:26px;padding:0 3px;border:1px solid var(--edge);border-radius:5px;
+    font:12px var(--mono);color:var(--text);background:var(--field);cursor:pointer}
+.atlasBar select:disabled {opacity:1;border-color:transparent;background:none;appearance:none;cursor:default}
+.atlasBar small {white-space:nowrap;font:12px var(--mono);color:var(--muted)}
+.atlasBar small.chosen,.atlasBar button {color:var(--accent)}
+.atlasBar button {font-size:12px;padding:2px 5px;min-height:24px;background:var(--wash)}
+.atlasBoard {margin:auto;position:relative;overflow:hidden;cursor:crosshair;touch-action:none;
+    background-color:var(--raised);background-image:repeating-conic-gradient(#80808014 0 25%,transparent 0 50%);
+    background-size:16px 16px}
+.atlasBoard img {display:block;max-width:none;max-height:none;image-rendering:pixelated;pointer-events:none}
+.atlasBoard i {position:absolute;pointer-events:none;box-shadow:inset 0 0 0 1px #132229;box-sizing:border-box}
+.atlasMark,.atlasBoard.selecting .atlasHover {border:2px solid var(--fill);background:#50ffca1a}
+.atlasHover {border:1px solid #fff;background:#ffffff19}
+.atlasBoard.selecting .atlasMark {display:none}
+#library {container-type:inline-size}
+@container (max-width:270px) {
+    .groupHead {gap:4px}
+    .groupHead button {padding-inline:2px}
+    .groupHead .assetFloat .ico,.groupHead .assetDock .ico {display:none}
+    .groupHead.special .assetFloat .ico {display:inline-block}
+    .groupHead.special .assetFloat span {display:none}
+}
+/* 只有局部命中显示导航。琥珀色标记在选框内侧，保留绿色画笔范围。 */
+.atlasFind {position:sticky;z-index:1;display:flex;gap:2px;align-items:center;background:var(--surface);container-type:inline-size}
+.atlasFind button {min-height:24px;min-width:24px;padding:1px 3px;background:var(--raised);font-size:14px}
+.atlasFind .atlasSource {font-size:12px;color:var(--accent)}
+.atlasFind .atlasTarget {font:12px var(--mono);color:#ffce73;background:#efa42a1f}
+.light .atlasFind .atlasTarget {color:#945400}
+.atlasFind small {color:var(--muted);font:11px var(--mono);margin-left:auto;margin-right:3px;white-space:nowrap}
+@container (max-width:220px) {
+    .atlasFind button {min-width:20px;padding-inline:2px}
+    .atlasFind .atlasTarget {font-size:11px}
+    .atlasFind small {margin-right:0;letter-spacing:-.3px}
+}
+.atlasBoard .atlasHit {background:#ffca6026;box-shadow:inset 0 0 0 1px #402b09;
+    outline:2px solid #ffca60;outline-offset:-4px}

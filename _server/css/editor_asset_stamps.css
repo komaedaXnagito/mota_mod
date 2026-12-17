@@ -1,0 +1,43 @@
+/* 已保存的组合直接复用图集选区，在素材区和浮窗里都能整块选择。 */
+#assetTabs {gap:3px;padding-inline:10px}
+#assetTabs button {padding-inline:3px}
+#selection {gap:6px;padding-inline:11px}
+#selection .square {width:27px}
+#selection #saveStamp,.atlasBar .atlasSave {
+    color:var(--accent);background:var(--wash);font-size:12px;padding:4px 6px;min-height:26px;flex:none}
+.atlasBar .atlasSave {padding:2px 5px;min-height:24px}
+.stampList {display:grid;gap:8px;grid-auto-rows:76px;align-content:start}
+.stampCard {display:flex;align-items:center;padding:5px 4px 5px 7px;gap:3px;
+    background:var(--raised);border:1px solid var(--edge);border-radius:8px}
+.stampCard:hover {border-color:var(--num)}
+.stampCard.chosen {border-color:var(--accent);background:var(--wash)}
+.stampCard .stampPick {padding:0;min-width:0;height:100%;flex:1;justify-content:flex-start;gap:10px;text-align:left}
+.stampCard canvas,#stampDialog canvas {background:var(--field) repeating-conic-gradient(#80808016 0 25%,transparent 0 50%) 0 0/12px 12px;
+    border-radius:5px;object-fit:contain;image-rendering:pixelated;flex:none;width:56px;height:56px}
+.stampCard span,.stampSummary div {min-width:0}
+.stampCard strong,.stampCard small,.stampSummary strong,.stampSummary small {display:block;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+.stampCard strong {font-size:13px;color:var(--text);font-weight:550}
+.stampCard small,.stampSummary small {font-size:12px;color:var(--muted);margin-top:5px}
+.stampCard .square {width:28px;height:29px;display:grid;color:var(--muted)}
+.stampCard .square .ico {width:15px;height:15px}
+#stampDialog {box-sizing:border-box;width:min(358px,94vw);padding:18px;margin:auto;max-height:94vh;
+    color:var(--text);background:var(--surface);border:1px solid var(--edge);border-radius:12px;box-shadow:var(--shade)}
+#stampDialog::backdrop {background:#06091595}
+#stampDialog h2 {margin:0 0 14px;font-size:17px;font-weight:600}
+.stampSummary {display:flex;align-items:center;background:var(--raised);border-radius:8px;
+    gap:14px;padding:12px;margin-bottom:14px;font-size:14px}
+#stampDialog canvas {width:80px;height:80px}
+#stampDialog :is(input,button) {box-sizing:border-box;font:inherit;border:1px solid var(--edge);
+    padding:6px 10px;color:var(--text);background:var(--field);border-radius:6px}
+#stampDialog :is(input,button):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#stampDialog label {display:block;font-size:13px;margin-bottom:6px}
+#stampDialog input {width:100%}
+#stampDialog p {color:var(--muted);font-size:12px;margin:10px 0 18px;overflow-wrap:anywhere}
+#stampDialog footer {display:flex;gap:8px;justify-content:flex-end}
+#stampDialog button {min-width:62px;cursor:pointer;font-size:13px}
+#stampDialog button:hover {background:var(--hover)}
+#stampDialog #stampConfirm {background:var(--fill);color:#082d25;font-weight:600}
+#stampDialog #stampRemove {color:var(--error);margin-right:auto}
+#stampDialog .problem {color:var(--error)}
+#stampDialog button:disabled {opacity:.6;cursor:wait}

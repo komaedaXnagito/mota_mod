@@ -24,6 +24,18 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     assert.match(html,/function installWorkshopWriteGuard/);
     assert.match(html,/function installWorkshopPlay/);
     assert.match(html,/function installWorkshopDownload/);
+    assert.match(html,/function installWorkshopAssetLayout/);
+    assert.match(html,/function createWorkshopTileGrid/);
+    assert.match(html,/function createWorkshopSheets/);
+    assert.match(html,/function createWorkshopAssetPanels/);
+    assert.match(html,/function createWorkshopStampStore/);
+    assert.match(html,/function createWorkshopStamps/);
+    assert.match(html,/function installWorkshopAssetSections/);
+    assert.match(html,/function installWorkshopAssetLibrary/);
+    for (const name of ['editor_asset_layout.css','editor_asset_panels.css','editor_asset_stamps.css']) {
+        const file = 'editor-modern/css/'+name;
+        assert.ok(html.includes(file) && parts.has(file),file);
+    }
     assert.doesNotMatch(html,/<script src="_server\/editor_/);
     assert.match(html,/editor-modern\/thirdparty\/acorn8\.js/);
     assert.equal(text(parts.get('editor-modern/config.json')), '{}\n');
