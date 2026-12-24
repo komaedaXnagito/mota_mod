@@ -1,3 +1,22 @@
+// 编辑器启动和浏览器打包都可能收到 CRLF，按统一换行后的 UTF-8 字节辨认版本。
+function workshopBlocklyVersion(text) {
+    const bytes = new TextEncoder().encode(text.replace(/\r\n?/g, '\n').trim());
+    let value = 2166136261;
+    for (const byte of bytes) value = Math.imul(value ^ byte, 16777619);
+    return bytes.length + ':' + (value >>> 0);
+}
+
+// 由增量包的 editor_blockly.js 安装。只在内存中替换仍使用原版的部分，
+// 保留新版本和自定义实现，不从用户的项目中复制或写入任何文件。
+function installWorkshopBlocklyCompat(parser, grammar) {
+    window.workshopBlocklyCompat = (current, source) => {
+        const useParser = parser && typeof current === 'function' &&
+            workshopBlocklyVersion(Function.prototype.toString.call(current)) === '73324:1382284638';
+        const useGrammar = grammar && workshopBlocklyVersion(source) === '143729:377307186';
+        return {parser:useParser ? parser : current, grammar:useGrammar ? grammar : source};
+    };
+}
+
 // 只用站点发布的静态文件打包。read('') 读取入口原文，不序列化当前页面的 DOM。
 async function collectWorkshopPackage(root, read, progress) {
     'use strict';
@@ -21,7 +40,7 @@ async function collectWorkshopPackage(root, read, progress) {
     }
     const queue = paths.filter(name => !Object.hasOwn(rules.notices, name)).map(name => root + name).concat(modules, packed ?
         [root + 'template.html', root + 'monaco/local_boot.js', guide] :
-        ['editor.html', root + 'modern_install.txt']);
+        ['editor.html', root + 'modern_install.txt', root + 'MotaActionParser.js', root + 'MotaAction.g4']);
     const files = new Map(), total = queue.length;
     for (const [name, notice] of Object.entries(rules.notices)) files.set(root + name, encoder.encode(notice));
     let completed = 0;
@@ -65,9 +84,20 @@ async function collectWorkshopPackage(root, read, progress) {
             JSON.stringify({template, worker}, null, 2) + ';\n');
         put(guide, '\ufeff' + text(root + 'modern_install.txt').replace(/\n/g, '\r\n'));
         for (const name of rules.assets) output.set(folder + name, files.get(root + name));
+        // 与 pack_modern.py 的 blockly_compat 保持一致。解析器以函数表达式附加，
+        // 语法作为普通字符串，无需动态求值或额外的 file: 网络请求。
+        function published(name) {
+            let source = text(root + name).trim();
+            if (name === 'MotaActionParser.js') source = source.replace(/^MotaActionParser\s*=\s*/, '');
+            return workshopBlocklyVersion(source) === rules.blocklyRelease?.[name] ? source : null;
+        }
         for (const name of rules.sources) {
             let code = text(root + name);
             for (const [from,to] of rules.patches[name] || []) code = replaceOnce(code, from, to);
+            if (name === 'editor_blockly.js') {
+                const parser = published('MotaActionParser.js'), grammar = published('MotaAction.g4');
+                code += '\n;installWorkshopBlocklyCompat(' + parser + ', ' + JSON.stringify(grammar) + ');\n';
+            }
             put(folder + name, code);
         }
     }

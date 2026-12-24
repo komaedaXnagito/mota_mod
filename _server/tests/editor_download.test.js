@@ -13,6 +13,17 @@ async function source(name) {
 }
 const text = data => new TextDecoder().decode(data);
 
+function bundledBlockly(parts) {
+    const source = text(parts.get('editor-modern/editor_blockly.js'));
+    const start = source.lastIndexOf(';installWorkshopBlocklyCompat(');
+    assert.notEqual(start,-1);
+    let bundled;
+    vm.runInNewContext(source.slice(start),{
+        installWorkshopBlocklyCompat(parser, grammar) { bundled = {parser, grammar}; }
+    });
+    return bundled;
+}
+
 test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，不读取本地工程', async () => {
     const progress = [];
     const parts = await collect('_server/', source, (done,total) => progress.push([done,total]));
@@ -51,6 +62,24 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     assert.equal(target.workshopLocalBoot.worker,text(parts.get('editor-modern/monaco/editor.worker.js')));
     assert.match(target.workshopLocalBoot.template,/editor-modern\/editor_monaco\.js/);
     assert.match(target.workshopLocalBoot.template,/_server\/CodeMirror\/acorn\.min\.js/);
+    // 编辑器继续加载目标工程自己的文件。发行版修复只附在适配器末尾。
+    assert.match(target.workshopLocalBoot.template,/_server\/MotaActionParser\.js/);
+    const bundled = bundledBlockly(parts);
+    assert.ok(bundled.parser && bundled.grammar, '标准文件已修改，请核对 pack_modern.py 的 BLOCKLY_RELEASE 并刷新清单');
+    const parser = vm.runInNewContext(text(await source('_server/MotaActionParser.js')) + '\nMotaActionParser');
+    const grammar = text(await source('_server/MotaAction.g4'));
+    assert.equal(String(bundled.parser),String(parser).replace(/\r\n?/g,'\n'));
+    assert.equal(bundled.grammar,grammar.replace(/\r\n?/g,'\n').trim());
+    const scope = vm.createContext({window:{}, TextEncoder});
+    vm.runInContext(text(await source('_server/editor_download.js')), scope);
+    scope.installWorkshopBlocklyCompat(bundled.parser, bundled.grammar);
+    const resolve = scope.window.workshopBlocklyCompat;
+    const custom = function () { throw Error('不应自动执行'); };
+    for (const [fn, data] of [[parser,grammar], [custom,grammar + '\n// 自定义']]) {
+        const result = resolve(fn, data);
+        assert.equal(result.parser, fn);
+        assert.equal(result.grammar, data);
+    }
     const standalone = await collect('editor-modern/', async name => {
         assert.ok(!name.endsWith('config.json') && !name.endsWith('.md'));
         const bytes = parts.get(name || 'editor-modern.html');
@@ -59,6 +88,18 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     });
     assert.equal(standalone.size,parts.size);
     for (const [file,bytes] of standalone) assert.deepEqual(Buffer.from(bytes),Buffer.from(parts.get(file)),file);
+});
+
+test('站点曾自行修改积木文件时，下载包不带出自定义内容且两项独立判断', async () => {
+    for (const name of ['MotaActionParser.js','MotaAction.g4']) {
+        const parts = await collect('_server/', async path => path === '_server/' + name ?
+            Buffer.from(text(await source(path)) + '\n// 自定义内容标记') : source(path));
+        const bundled = bundledBlockly(parts);
+        const parser = name.endsWith('.js');
+        assert.equal(bundled.parser === null, parser);
+        assert.equal(bundled.grammar === null, !parser);
+        assert.doesNotMatch(text(parts.get('editor-modern/editor_blockly.js')), /自定义内容标记/);
+    }
 });
 
 test('站点文件缺失、入口不匹配或清单越界时停止下载', async () => {

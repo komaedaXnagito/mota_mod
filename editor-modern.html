@@ -3138,8 +3138,8 @@ function propertyPanels() {
         if(roots.length>1) throw Error('请将游离的积木接回事件，只能有一个入口');
         if(!roots.length) return '[]';
         if(!['common_m','commonEvent_m'].includes(roots[0].type)) throw Error('请使用公共事件入口');
-        const stairError=editor_blockly.checkStairInput(ws);
-        if(stairError) throw Error(stairError);
+        const inputError=editor_blockly.checkBlockInput(ws);
+        if(inputError) throw Error(inputError);
         return Blockly.JavaScript.workspaceToCode(ws);
     }
     function syncBlocks(s) {

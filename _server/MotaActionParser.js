@@ -2,6 +2,11 @@ MotaActionParser=function(){
 function ActionParser(){
 }
 
+// 已有事件省略的可选输入应留空。传 undefined 会让 Blockly 套用新建积木的默认值。
+function optional(value) {
+  return value == null ? '' : value;
+}
+
 ActionParser.prototype.parse = function (obj,type) {
   switch (type) {
     case 'event':
@@ -86,22 +91,23 @@ ActionParser.prototype.parse = function (obj,type) {
         this.parseList(obj.equipEvent), this.parseList(obj.unequipEvent)]);
 
       case 'doorInfo':
-        if(!obj) obj={};
+        if(!obj) obj={openSound:'door.mp3',closeSound:'door.mp3'};
         var buildKeys = function (obj) {
           obj = obj || {};
           var text_choices = null;
           var knownListKeys = MotaActionBlocks['Key_List'].options.map(function (one) {return one[1];})
-          Object.keys(obj).sort().forEach(function (key) {
-            var noNeed = key.endsWith(':o');
-            if (noNeed) key = key.substring(0, key.length - 2);
+          Object.keys(obj).sort().forEach(function (storedKey) {
+            var noNeed = storedKey.endsWith(':o');
+            var key = noNeed ? storedKey.slice(0, -2) : storedKey;
             var one = knownListKeys.indexOf(key) >= 0 ? 'doorKeyKnown' : 'doorKeyUnknown';
             text_choices = MotaActionBlocks[one].xmlText([
-              one == 'doorKeyUnknown' ? MotaActionFunctions.replaceToName_token(key) : key, obj[key], noNeed, text_choices
+              one == 'doorKeyUnknown' ? MotaActionFunctions.replaceToName_token(key) : key, obj[storedKey], noNeed, text_choices
             ]);
           })
           return text_choices;
         }
-        return MotaActionBlocks['doorInfo_m'].xmlText([obj.time || 160, obj.openSound, obj.closeSound, buildKeys(obj.keys), this.parseList(obj.afterOpenDoor)]);
+        return MotaActionBlocks['doorInfo_m'].xmlText([obj.time == null ? 160 : obj.time,
+          optional(obj.openSound), optional(obj.closeSound), buildKeys(obj.keys), this.parseList(obj.afterOpenDoor)]);
 
     case 'floorImage':
       if(!obj) obj=[];
@@ -294,7 +300,7 @@ ActionParser.prototype.parseAction = function() {
         this.next = MotaActionFunctions.xmlText('text_2_s', [
           info[0], info[1], info[2], data.pos[0], data.pos[1], data.pos[2], data.code||0, data.async||false, info[3], buildTextDrawing(textDrawing), this.next
         ], /* isShadow */false, /*comment*/ null, /*collapsed*/ data._collapsed, /*disabled*/ data._disabled);
-      } else if (info[0] || info[1] || info[2] || data.pos || data.code) {
+      } else if (info[0] || info[1] || info[2] || data.pos || data.code || data.async) {
         data.pos = data.pos || [];
         this.next = MotaActionFunctions.xmlText('text_1_s',[
           info[0], info[1], info[2], data.pos[0], data.pos[1], data.pos[2], data.code||0, data.async||false, info[3], this.next], /* isShadow */false, /*comment*/ null, /*collapsed*/ data._collapsed, /*disabled*/ data._disabled);
@@ -310,7 +316,7 @@ ActionParser.prototype.parseAction = function() {
         data.code, data.loc[0], data.loc[1], data.relative||false, data.moveMode, data.time, data.async, this.next]);
       break;
     case "clearTextBox": // 清除对话框
-      this.next = MotaActionBlocks['clearTextBox_s'].xmlText([(data.code||"").toString(),this.next]);
+      this.next = MotaActionBlocks['clearTextBox_s'].xmlText([String(optional(data.code)),this.next]);
       break;  
     case "autoText": // 自动剧情文本
       var info = this.getTitleAndPosition(data.text);
@@ -319,7 +325,7 @@ ActionParser.prototype.parseAction = function() {
       break;
     case "scrollText":
       this.next = MotaActionBlocks['scrollText_s'].xmlText([
-        data.time, data.lineHeight||1.4, data.async||false, this.EvalString_Multi(data.text), this.next]);
+        data.time, data.lineHeight == null ? 1.4 : data.lineHeight, data.async||false, this.EvalString_Multi(data.text), this.next]);
         break;
     case "comment": // 注释
       this.next = MotaActionBlocks['comment_s'].xmlText([this.EvalString_Multi(data.text),this.next]);
@@ -489,10 +495,10 @@ ActionParser.prototype.parseAction = function() {
           data.loc[0],
           data.loc[1],
           data.id,          // 图块ID（作为EvalString处理）
-          data.time,        // 动画时间
-          data.keep,        // 不消失
-          data.fadeInTime,  // 淡入时间
-          data.zIndex,      // Z轴层级
+          optional(data.time),
+          data.keep,
+          optional(data.fadeInTime),
+          optional(data.zIndex),
           data.async,       // 不等待执行完毕
           buildMoveDirection(data.steps),
           this.next
@@ -510,7 +516,7 @@ ActionParser.prototype.parseAction = function() {
         return res;
       }
       this.next = MotaActionBlocks['move_s'].xmlText([
-        data.loc[0],data.loc[1],data.time,data.keep||false,data.async||false,buildMoveDirection(data.steps),this.next]);
+        data.loc[0],data.loc[1],optional(data.time),data.keep||false,data.async||false,buildMoveDirection(data.steps),this.next]);
       break;
     case "moveAction": // 前进一格或撞击
       this.next = MotaActionBlocks['moveAction_s'].xmlText([this.next]);
@@ -532,21 +538,21 @@ ActionParser.prototype.parseAction = function() {
       data.from=data.from||['',''];
       if (data.dxy) {
         this.next = MotaActionBlocks['jump_1_s'].xmlText([
-          data.from[0],data.from[1],data.dxy[0],data.dxy[1],data.time,data.keep||false,data.async||false,this.next]);
+          data.from[0],data.from[1],data.dxy[0],data.dxy[1],optional(data.time),data.keep||false,data.async||false,this.next]);
       } else {
         data.to=data.to||['',''];
         this.next = MotaActionBlocks['jump_s'].xmlText([
-          data.from[0],data.from[1],data.to[0],data.to[1],data.time,data.keep||false,data.async||false,this.next]);
+          data.from[0],data.from[1],data.to[0],data.to[1],optional(data.time),data.keep||false,data.async||false,this.next]);
       }
       break;
     case "jumpHero": // 跳跃勇士
       if (data.dxy) {
         this.next = MotaActionBlocks['jumpHero_1_s'].xmlText([
-          data.dxy[0],data.dxy[1],data.time,data.async||false,this.next]);
+          data.dxy[0],data.dxy[1],optional(data.time),data.async||false,this.next]);
       } else {
         data.loc=data.loc||['','']
         this.next = MotaActionBlocks['jumpHero_s'].xmlText([
-          data.loc[0],data.loc[1],data.time,data.async||false,this.next]);
+          data.loc[0],data.loc[1],optional(data.time),data.async||false,this.next]);
       }
       break;
     case "changeFloor": // 楼层转换
@@ -624,7 +630,7 @@ ActionParser.prototype.parseAction = function() {
     case "showTextImage": // 显示图片化文本
       data.loc=data.loc||['','']
       this.next = MotaActionBlocks['showTextImage_s'].xmlText([
-        this.EvalString_Multi(data.text),data.code,data.loc[0],data.loc[1],data.lineHeight||1.4,data.reverse,data.opacity,data.time||0,data.async||false,this.next]);
+        this.EvalString_Multi(data.text),data.code,data.loc[0],data.loc[1],data.lineHeight == null ? 1.4 : data.lineHeight,data.reverse,data.opacity,data.time||0,data.async||false,this.next]);
       break;
     case "moveImage": // 移动图片
       data.to=data.to||['','']
@@ -650,16 +656,16 @@ ActionParser.prototype.parseAction = function() {
       if(this.isset(data.color)){
         data.color = this.Colour(data.color);
         this.next = MotaActionBlocks['setCurtain_0_s'].xmlText([
-          data.color,'rgba('+data.color+')',data.time,data.moveMode,data.keep||false,data.async||false,this.next]);
+          data.color,'rgba('+data.color+')',optional(data.time),data.moveMode,data.keep||false,data.async||false,this.next]);
       } else {
         this.next = MotaActionBlocks['setCurtain_1_s'].xmlText([
-          data.time,data.moveMode,data.async||false,this.next]);
+          optional(data.time),data.moveMode,data.async||false,this.next]);
       }
       break;
     case "screenFlash": // 画面闪烁
         data.color = this.Colour(data.color);
         this.next = MotaActionBlocks['screenFlash_s'].xmlText([
-          data.color,'rgba('+data.color+')',data.time||500,data.times,data.moveMode,data.async||false,this.next]);
+          data.color,'rgba('+data.color+')',data.time == null ? 500 : data.time,optional(data.times),data.moveMode,data.async||false,this.next]);
       break;
     case "setWeather": // 更改天气
       this.next = MotaActionBlocks['setWeather_s'].xmlText([
@@ -721,7 +727,7 @@ ActionParser.prototype.parseAction = function() {
           data.name, data.args||"", this.next]);
       }
       else {
-        data.loc = data.loc || [];
+        data.loc = data.loc || ['',''];
         this.next = MotaActionBlocks['insert_2_s'].xmlText([
           data.loc[0],data.loc[1],data.which,data.floorId||'',data.args||"",this.next]);
       }
@@ -762,7 +768,7 @@ ActionParser.prototype.parseAction = function() {
       break
     case "setVolume":
       this.next = MotaActionBlocks['setVolume_s'].xmlText([
-        data.value, data.time, data.async||false, this.next]);
+        data.value, optional(data.time), data.async||false, this.next]);
       break
     case "setBgmSpeed":
       this.next = MotaActionBlocks['setBgmSpeed_s'].xmlText([
@@ -945,13 +951,14 @@ ActionParser.prototype.parseAction = function() {
       break;
     case "function":
       var func = data["function"];
-      func=func.split('{').slice(1).join('{').split('}').slice(0,-1).join('}').trim().split('\n').join('\\n');
+      func=func.split('{').slice(1).join('{').split('}').slice(0,-1).join('}').trim();
+      func=MotaActionFunctions.scriptToField ? MotaActionFunctions.scriptToField(func) : func.split('\n').join('\\n');
       this.next = MotaActionBlocks['function_s'].xmlText([
         data.async||false,func,this.next]);
       break;
     case "update":
       this.next = MotaActionBlocks['update_s'].xmlText([
-        this.doNotCheckAutoEvents||false, this.next]);
+        data.doNotCheckAutoEvents||false, this.next]);
       break;
     case "showStatusBar":
       this.next = MotaActionBlocks['showStatusBar_s'].xmlText([
@@ -1117,13 +1124,13 @@ ActionParser.prototype.parseAction = function() {
     case "fillEllipse": // 绘制椭圆
       data.style = this.Colour(data.style);
       this.next = MotaActionBlocks['fillEllipse_s'].xmlText([
-        data.x, data.y, data.a, data.b, data.angle, data.style, 'rgba('+data.style+')', this.next
+        data.x, data.y, data.a, data.b, optional(data.angle), data.style, 'rgba('+data.style+')', this.next
       ]);
       break;
     case "strokeEllipse": // 绘制椭圆边框
       data.style = this.Colour(data.style);
       this.next = MotaActionBlocks['strokeEllipse_s'].xmlText([
-        data.x, data.y, data.a, data.b, data.angle, data.style, 'rgba('+data.style+')', data.lineWidth, this.next
+        data.x, data.y, data.a, data.b, optional(data.angle), data.style, 'rgba('+data.style+')', data.lineWidth, this.next
       ]);
       break;
     case "fillArc": // 绘制弧
@@ -1171,7 +1178,6 @@ ActionParser.prototype.parseAction = function() {
       else {
         this.next = MotaActionBlocks['drawSelector_1_s'].xmlText([data.code, this.next]);
       }
-    case "animateImage":  // 兼容 animateImage
       break;
     default:
       this.next = MotaActionBlocks['unknown_s'].xmlText([
@@ -1346,22 +1352,22 @@ ActionParser.prototype.matchEvalAtom = function(args) {
     args=[match[2], match[1]];
     return rt(MotaActionBlocks['nextXY_e'].xmlText, args);
   }
-  match=/^core\.hasVisitedFloor\(['"](.*?)['"']\)$/.exec(args[0]);
+  match=/^core\.hasVisitedFloor\(['"]([^'"]*)['"]\)$/.exec(args[0]);
   if (match) {
     args[0]=match[1];
     return rt(MotaActionBlocks['hasVisitedFloor_e'].xmlText, args);
   }
-  match=/^core\.isShopVisited\(['"](.*?)['"']\)$/.exec(args[0]);
+  match=/^core\.isShopVisited\(['"]([^'"]*)['"]\)$/.exec(args[0]);
   if (match) {
     args[0]=match[1];
     return rt(MotaActionBlocks['isShopVisited_e'].xmlText, args);
   }
-  match=/^core\.hasEquip\(['"](.*?)['"']\)$/.exec(args[0]);
+  match=/^core\.hasEquip\(['"]([^'"]*)['"]\)$/.exec(args[0]);
   if (match) {
     args[0]=match[1];
     return rt(MotaActionBlocks['hasEquip_e'].xmlText, args);
   }
-  match=/^core\.canBattle\(['"](.*?)['"']\)$/.exec(args[0]);
+  match=/^core\.canBattle\(['"]([^'"]*)['"]\)$/.exec(args[0]);
   if (match) {
     args[0]=match[1];
     return rt(MotaActionBlocks['canBattle_e'].xmlText, args);
@@ -1375,26 +1381,39 @@ ActionParser.prototype.matchEvalAtom = function(args) {
 }
 
 ActionParser.prototype.matchEvalCompare=function(args, isShadow){
-  if (MotaActionFunctions.disableExpandCompare) return {ret:false};
-  var raw=args[0].replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&')
-  if (raw[0]+raw.slice(-1)=='()') raw=raw.slice(1,-1);
-  var str=raw
-  var xml=MotaActionBlocks['expression_arithmetic_0'].xmlText
-  if (!/<=|<|>=|>|==|!=|===|!==|&&|\|\|/.exec(str)) return {ret:false};
-  str=str.replace(/[^<>=!()&|]/g,' ')
-  // 处理括号匹配
-  var old;
-  do {
-    old=str;
-    str=str.replace(/\([^()]*\)/g,function(v){return Array.from({length:v.length+1}).join(' ')})
-  } while (old!=str);
-  // 按优先级依次寻找以下符号
-  var oplist=['<','<=','>','>=','==','!=','===','!==','&&','||'].reverse()
-  for (var index = 0,op; op=oplist[index]; index++) {
-    var match=new RegExp(' '+(op=='||'?'\\|\\|':op)+' ').exec(str)
-    if (!match) continue;
-    args=[this.expandEvalBlock([raw.slice(0,match.index+1)],isShadow),op.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),this.expandEvalBlock([raw.slice(match.index+1+op.length)],isShadow)]
-    return {ret:true,xml:xml,args:args}
+  // 只拆解能确定结合顺序的表达式。字符串、三元式等保留原始表达式积木。
+  var raw = args[0].replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&amp;/g,'&').trim();
+  if (!/[!<>=&|]/.test(raw) || /['"?\x60\[\]{};\\]|=>|<<|>>|\/[/*]/.test(raw)) return {ret:false};
+  var priority = {'||':1,'&&':2,'==':3,'!=':3,'===':3,'!==':3,'<':4,'<=':4,'>':4,'>=':4};
+  var tokens = /[()]|[!=]==?|[<>]=?|&&|\|\||[!&|=,]/g;
+  var depth = 0, wrapped = raw[0] === '(', split = null, match;
+  while ((match = tokens.exec(raw))) {
+    var op = match[0];
+    if (op === '(') depth++;
+    else if (op === ')') {
+      if (--depth < 0) return {ret:false};
+      if (!depth && tokens.lastIndex < raw.length) wrapped = false;
+    } else if (!depth && op !== '!') {
+      if (!priority[op]) return {ret:false};
+      if (!split || priority[op] <= priority[split[0]]) split = match;
+    }
+  }
+  if (depth) return {ret:false};
+  function escape(s) {
+    return s.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  if (wrapped) return this.matchEvalCompare([escape(raw.slice(1,-1))], isShadow);
+  if (split) {
+    if (MotaActionFunctions.disableExpandCompare) return {ret:false};
+    var left = raw.slice(0,split.index), right = raw.slice(split.index+split[0].length);
+    if (!left.trim() || !right.trim()) return {ret:false};
+    return {ret:true, xml:MotaActionBlocks['expression_arithmetic_0'].xmlText,
+      args:[this.expandEvalBlock([escape(left)],isShadow), escape(split[0]), this.expandEvalBlock([escape(right)],isShadow)]};
+  }
+  // !a && b 的根节点是 &&，只有 ! 作用于完整操作数时才创建「非」积木。
+  if (/^!+[\w.:\u4E00-\u9FCC\u3040-\u30FF\u2160-\u216B\u0391-\u03C9]+$/.test(raw) || /^!\([^()]*\)$/.test(raw)) {
+    return {ret:true, xml:MotaActionBlocks['negate_e'].xmlText,
+      args:[this.expandEvalBlock([escape(raw.slice(1))],isShadow)]};
   }
   return {ret:false}
 }
@@ -1415,7 +1434,7 @@ ActionParser.prototype.expandIdBlock = function(args, isShadow, comment) {
 }
 
 ActionParser.prototype.expandEvalBlock = function(args, isShadow, comment) {
-  args[0]=MotaActionFunctions.replaceFromName(args[0])
+  args[0]=MotaActionFunctions.replaceFromName(String(optional(args[0])))
   var xml=MotaActionBlocks['evalString_e'].xmlText
   if (args[0].indexOf('\n') >= 0 || args[0].indexOf('\\n') >= 0) return xml(args, isShadow, comment);
   var ret=this.matchId(args)
@@ -1425,11 +1444,6 @@ ActionParser.prototype.expandEvalBlock = function(args, isShadow, comment) {
   } else if( (ret=this.matchEvalAtom(args)).ret ){
     xml=ret.xml;
     args=ret.args;
-  } else if(/^(!.*|\(!.*\))$/.exec(args[0])){
-    // 非
-    xml=MotaActionBlocks['negate_e'].xmlText
-    var content=args[0][0]=='!'?args[0].slice(1):args[0].slice(2,-1)
-    args[0]=this.expandEvalBlock([content],isShadow)
   } else if( (ret=this.matchEvalCompare(args, isShadow)).ret ){
     // 大小比较
     xml=ret.xml;
@@ -1447,8 +1461,14 @@ MotaActionFunctions.actionParser = new ActionParser();
 MotaActionFunctions.workspace = function(){return workspace}
 
 MotaActionFunctions.parse = function(obj,type) {
+  // 工坊可能刚刚热更新了名称。只在重新打开积木时重建，避免改写编辑中的名称。
+  if (!MotaActionFunctions.disableReplace) MotaActionFunctions.refreshNames();
   try {
-    obj = JSON.parse(MotaActionFunctions.replaceToName(JSON.stringify(obj)));
+    // 只转换字段内容。替换整段 JSON 会把脚本里的 item:、flag: 和属性名也改掉。
+    obj = JSON.parse(JSON.stringify(obj), function (key, value) {
+      if (typeof value !== 'string' || key === 'function' || key === 'script') return value;
+      return MotaActionFunctions.replaceToName(value);
+    });
   } catch (e) {}
   MotaActionFunctions.workspace().clear();
   xml_text = MotaActionFunctions.actionParser.parse(obj,type||'event');
@@ -1610,7 +1630,7 @@ MotaActionFunctions.pattern.replaceStatusList = [
 ];
 
 
-(function() {
+MotaActionFunctions.refreshNames = function () {
   // 读道具列表
   MotaActionFunctions.pattern.replaceItemList = [];
   for (var id in core.material.items) {
@@ -1628,7 +1648,21 @@ MotaActionFunctions.pattern.replaceStatusList = [
     }
   }
 
-})();
+  // 两个 ID 同名时，中文无法唯一还原原来的道具或怪物。保留 ID 供编辑和保存。
+  var pattern = MotaActionFunctions.pattern;
+  var aliases = pattern.replaceStatusList.concat(pattern.replaceEnemyValueList,
+    pattern.replaceItemList, pattern.replaceEnemyList);
+  var ids = new Set(aliases.map(function (pair) { return pair[0]; }));
+  var names = new Map();
+  aliases.forEach(function (pair) {
+    var id = pair[0], name = pair[1];
+    if (names.has(name) && names.get(name) !== id || ids.has(name) && name !== id) names.set(name, null);
+    else names.set(name, id);
+  });
+  var unique = function (pair) { return names.get(pair[1]) === pair[0]; };
+  pattern.replaceItemList = pattern.replaceItemList.filter(unique);
+  pattern.replaceEnemyList = pattern.replaceEnemyList.filter(unique);
+};
 
 MotaActionFunctions.pattern.replaceEnemyValueList = [
   // 保证顺序！
@@ -1641,6 +1675,7 @@ MotaActionFunctions.pattern.replaceEnemyValueList = [
   ["point", "加点"],
   ["special", "属性"],
 ];
+MotaActionFunctions.refreshNames();
 
 MotaActionFunctions.disableReplace = false;
 MotaActionFunctions.disableExpandCompare = false;
@@ -1692,11 +1727,12 @@ MotaActionFunctions.replaceToName = function (str) {
     map[v[0]] = v[1]; list.push(v[0]);
   });
   str = str.replace(new RegExp("item:(" + list.join("|") + ")\\b", "g"), function (a, b) {
-    return map[b] ? ("物品：" + map[b]) : b;
+    return map[b] ? ("物品：" + map[b]) : a;
   }).replace(/item:/g, "物品：");
   str = str.replace(/flag:/g, "变量：").replace(/switch:/g, "独立开关：").replace(/global:/g, "全局存储：");
 
 
+  map = {}; list = [];
   MotaActionFunctions.pattern.replaceEnemyValueList.forEach(function (v) {
     map[v[0]] = v[1]; list.push(v[0]);
   });
@@ -1709,7 +1745,7 @@ MotaActionFunctions.replaceToName = function (str) {
     map[v[0]] = v[1]; list.push(v[0]);
   });
   str = str.replace(new RegExp("enemy:(" + list.join("|") + ")\\b", "g"), function (a, b) {
-    return map[b] ? ("怪物：" + map[b]) : b;
+    return map[b] ? ("怪物：" + map[b]) : a;
   }).replace(/enemy:/g, "怪物：");
 
   str = str.replace(/blockId:/g, "图块ID：").replace(/blockNumber:/g, "图块数字：").replace(/blockCls:/g, "图块类别：").replace(/equip:/g, "装备孔：");
@@ -1733,7 +1769,7 @@ MotaActionFunctions.replaceFromName = function (str) {
     map[v[1]] = v[0]; list.push(v[1]);
   });
   str = str.replace(new RegExp("物品[:：](" + list.join("|") + ")(?:$|(?=[^a-zA-Z0-9_\\u4E00-\\u9FCC\\u3040-\\u30FF\\u2160-\\u216B\\u0391-\\u03C9]))", "g"), function (a, b) {
-    return map[b] ? ("item:" + map[b]) : b;
+    return map[b] ? ("item:" + map[b]) : a;
   }).replace(/物品[:：]/g, "item:");
   str = str.replace(/变量[:：]/g, "flag:").replace(/独立开关[:：]/g, "switch:").replace(/全局存储[:：]/g, "global:");
 
@@ -1742,7 +1778,7 @@ MotaActionFunctions.replaceFromName = function (str) {
     map[v[1]] = v[0]; list.push(v[1]);
   });
   str = str.replace(new RegExp("(enemy:|怪物[:：])(" + list.join("|") + ")(?:$|(?=[^a-zA-Z0-9_\\u4E00-\\u9FCC\\u3040-\\u30FF\\u2160-\\u216B\\u0391-\\u03C9]))", "g"), function (a, b, c, d) {
-    return map[c] ? ("enemy:" + map[c]) : c;
+    return map[c] ? ("enemy:" + map[c]) : a;
   }).replace(/怪物[:：]/g, "enemy:");
 
   map = {}; list = [];

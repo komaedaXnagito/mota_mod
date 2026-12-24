@@ -378,7 +378,8 @@ editor_multi = function () {
     var multiLineArgs = [null, null, null];
     editor_multi.multiLineEdit = function (value, b, f, args, callback) {
         editor_multi.id = 'callFromBlockly';
-        _setValue(value.split('\\n').join('\n') || '');
+        _setValue(f === 'RawEvalString_0' && MotaActionFunctions.scriptFromField
+            ? MotaActionFunctions.scriptFromField(value) : value.split('\\n').join('\n') || '');
         multiLineArgs[0] = b;
         multiLineArgs[1] = f;
         multiLineArgs[2] = callback;

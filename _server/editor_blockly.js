@@ -50,6 +50,12 @@ editor_blockly = function () {
             return;
         }
         input_ = xhr.responseText;
+        // 独立工坊只为已识别的旧版提供修复，不改动所选工程中的语法或解析器文件。
+        if (window.workshopBlocklyCompat) {
+            var compatible = window.workshopBlocklyCompat(MotaActionParser, input_);
+            MotaActionParser = compatible.parser;
+            input_ = compatible.grammar;
+        }
         editor_blockly.runOne();
         MotaActionFunctions.disableReplace = editor.uivalues.disableBlocklyReplace;
         MotaActionFunctions.disableExpandCompare = editor.uivalues.disableBlocklyExpandCompare;
@@ -110,7 +116,7 @@ editor_blockly = function () {
         MotaActionFunctions.parse(
             eval('obj=' + codeAreaHL.getValue().replace(/[<>&]/g, function (c) {
                 return {'<': '&lt;', '>': '&gt;', '&': '&amp;'}[c];
-            }).replace(/\\(r|f|i|c|d|e|g|z)/g,'\\\\$1')),
+            }).replace(/\\\\|\\([rficdegz])/g, function (match, ch) { return ch ? '\\\\' + ch : match; })),
             editor_blockly.isCommonEntry() ? 'common' : editor_blockly.entryType
         );
     }
@@ -171,20 +177,49 @@ editor_blockly = function () {
         editor_blockly.hide();
     }
 
-    // 生成器只在 x、y 都有值时才写入 loc。避免把只填了一半的坐标静默存成原地传送。
-    editor_blockly.checkStairInput = function (workspace) {
+    // 这些生成器只在两个输入都有值时才写入坐标。允许双空、0 和表达式，
+    // 但缺一项时保留正在编辑的积木，避免默默改成当前点。
+    var pointFields = Object.create(null);
+    function points(types, prefix, start, label) {
+        types.split(' ').forEach(function (type) {
+            if (!pointFields[type]) pointFields[type] = [];
+            pointFields[type].push([prefix + start, prefix + (start + 1), label]);
+        });
+    }
+    points('changeFloor_m changeFloor_s trigger_s insert_2_s battle_1_s openDoor_s closeDoor_s ' +
+        'changePos_s animate_s setViewport_s showGif_s moveImage_s rotateImage_s scaleImage_s ' +
+        'generateMove_s move_s jumpHero_s', 'PosString_', 0, '坐标');
+    points('setViewport_1_s jumpHero_1_s', 'PosString_', 0, '增量');
+    points('jump_s jump_1_s moveEnemyOnPoint_s moveEnemyOnPoint_1_s', 'PosString_', 0, '起点');
+    points('jump_s moveEnemyOnPoint_s', 'PosString_', 2, '终点');
+    points('jump_1_s moveEnemyOnPoint_1_s', 'PosString_', 2, '增量');
+    points('setEnemyOnPoint_s resetEnemyOnPoint_s show_s hide_s setBlockOpacity_s setBlockFilter_s ' +
+        'turnBlock_s showFloorImg_s hideFloorImg_s showBgFgMap_s hideBgFgMap_s', 'EvalString_', 0, '坐标');
+    points('setBlock_s setBgFgBlock_s', 'EvalString_', 1, '坐标');
+
+    editor_blockly.checkBlockInput = function (workspace) {
         var blocks = workspace.getAllBlocks(false);
         for (var i = 0; i < blocks.length; i++) {
-            var block = blocks[i];
-            if (block.type !== 'changeFloor_m' && block.type !== 'changeFloor_s') continue;
-            if (!block.isEnabled() || block.getInheritedDisabled()) continue;
-            if (block.getFieldValue('Stair_List_0') === 'loc') {
-                var x = block.getFieldValue('PosString_0'), y = block.getFieldValue('PosString_1');
-                if (!!x !== !!y) return '楼梯或传送门的落点需要同时填写 x 和 y，也可以双击积木选点。';
-            }
+            var block = blocks[i], pairs = pointFields[block.type];
+            if (!pairs || !block.isEnabled() || block.getInheritedDisabled()) continue;
             if (block.type === 'changeFloor_m' && block.getFieldValue('Floor_List_0') === 'floorId' &&
                 block.getFieldValue('IdString_0') === 'MTx' && core.floorIds.indexOf('MTx') < 0)
                 return '请把 MTx 换成目标楼层 ID，或选择前一楼、后一楼、当前楼。';
+            if ((block.type === 'changeFloor_m' || block.type === 'changeFloor_s') &&
+                block.getFieldValue('Stair_List_0') !== 'loc') continue;
+            for (var j = 0; j < pairs.length; j++) {
+                var pair = pairs[j], x = block.getFieldValue(pair[0]), y = block.getFieldValue(pair[1]);
+                if (x == null || y == null) continue;
+                x = String(x).trim();
+                y = String(y).trim();
+                var message = '';
+                if (!!x !== !!y) message = pair[2] + '需要同时填写' +
+                    (pair[2] === '增量' ? ' dx 和 dy' : ' x 和 y') + '，或同时留空。';
+                var numbers = /^[-+]?\d+(,\s*[-+]?\d+)*$/;
+                if (pair[0].indexOf('EvalString') === 0 && numbers.test(x) && numbers.test(y) &&
+                    x.split(',').length !== y.split(',').length) message = 'x 和 y 的坐标数量不一致。';
+                if (message) return (block.toString ? block.toString(28) + '：' : '') + message;
+            }
         }
     }
 
@@ -209,8 +244,8 @@ editor_blockly = function () {
             return;
           }
         }
-        var stairError = editor_blockly.checkStairInput(editor_blockly.workspace);
-        if (stairError) return alert(stairError);
+        var inputError = editor_blockly.checkBlockInput(editor_blockly.workspace);
+        if (inputError) return alert(inputError);
         var setvalue = function (value) {
             var thisTr = document.getElementById(editor_blockly.id);
             var input = thisTr.children[2].children[0].children[0];
@@ -432,7 +467,9 @@ editor_blockly = function () {
         var value = b.getFieldValue(f);
         //多行编辑
         editor_multi.multiLineEdit(value, b, f, {'lint': f === 'RawEvalString_0'}, function (newvalue, b, f) {
-            if (!f.startsWith('EvalString_Multi')) {
+            if (f === 'RawEvalString_0' && MotaActionFunctions.scriptToField) {
+                newvalue = MotaActionFunctions.scriptToField(newvalue);
+            } else if (!f.startsWith('EvalString_Multi')) {
                 newvalue = newvalue.split('\n').join('\\n');
             }
             b.setFieldValue(newvalue, f);

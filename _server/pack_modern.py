@@ -24,6 +24,9 @@ MONACO = ("LICENSE", "LICENSE.monaco", "ThirdPartyNotices.txt", "defs.js", "doc_
 
 # Pages 从同一份公开清单取文件，无需上传 ZIP。模块脚本由入口的 script 标签自动收集。
 MANIFEST = 'workshop_files.json'
+# 只附带工坊已知发行版，避免把站点所在工程的自制语法或解析器分发给其他作者。
+# 发布修订版时运行本文件的 blockly_version 对两个标准文件重新取值。
+BLOCKLY_RELEASE = {"MotaActionParser.js": "75784:3147120070", "MotaAction.g4": "144476:3380026949"}
 ENTRY_PATHS = (AWESOMPLETE, "thirdparty/acorn8.js", "css/", "monaco/monaco.css",
                "monaco/local_boot.js", "blockly/mota_renderer.js")
 TEMPLATE_PATHS = (*ADAPTERS, AWESOMPLETE, "css/", "monaco/")
@@ -50,6 +53,7 @@ def download_manifest():
     # 部分静态站将 Markdown 渲染成 HTML。清单保留这两份许可的原文供离线包使用。
     notices = {name: (SERVER / name).read_bytes().decode("utf-8") for name in assets if name.endswith(".md")}
     return dict(assets=assets, sources=sources, notices=notices, patches=PATCHES, helpers=HELPERS,
+                blocklyRelease=BLOCKLY_RELEASE,
                 entryPaths=ENTRY_PATHS, templatePaths=TEMPLATE_PATHS)
 
 
@@ -103,6 +107,32 @@ def inline_script(match):
     return "<script>\n" + code + "\n</script>"
 
 
+def blockly_source(name):
+    source = (SERVER / name).read_text(encoding='utf-8-sig').strip()
+    if name == 'MotaActionParser.js':
+        return re.sub(r'^MotaActionParser\s*=\s*', '', source)
+    return source
+
+
+def blockly_version(source):
+    # 与站点打包和启动时的 workshopBlocklyVersion 一致，以 UTF-8 字节数和校验值辨认版本。
+    data = source.encode('utf-8')
+    value = 2166136261
+    for byte in data:
+        value = (value ^ byte) * 16777619 & 0xffffffff
+    return '%d:%d' % (len(data), value)
+
+
+def blockly_compat():
+    def published(name):
+        source = blockly_source(name)
+        if blockly_version(source) == BLOCKLY_RELEASE[name]:
+            return source
+    parser = published('MotaActionParser.js') or 'null'
+    grammar = json.dumps(published('MotaAction.g4'), ensure_ascii=False)
+    return '\n;installWorkshopBlocklyCompat(' + parser + ', ' + grammar + ');\n'
+
+
 def build_entry(html):
     # 只重定向入口自身的静态依赖，不改写后面内联的模块及目标工程辅助库路径。
     for path in ENTRY_PATHS:
@@ -146,6 +176,8 @@ def build_parts():
         code = (SERVER / path).read_text(encoding="utf-8")
         for old, new in PATCHES.get(path, []):
             code = replace_once(code, old, new)
+        if path == 'editor_blockly.js':
+            code += blockly_compat()
         parts["editor-modern/" + path] = code.encode("utf-8")
     return parts
 

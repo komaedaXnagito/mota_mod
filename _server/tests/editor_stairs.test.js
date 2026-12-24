@@ -25,7 +25,7 @@ function setup(type = 'changeFloor_m') {
         field.doValueUpdate_(text);
         data[name] = field.value_;
     }
-    return {adapter,input,data,block,editor,core,events:Blockly.Events,check:()=>adapter.checkStairInput(workspace)};
+    return {adapter,input,data,block,editor,core,events:Blockly.Events,check:()=>adapter.checkBlockInput(workspace)};
 }
 
 for (const type of ['changeFloor_m','changeFloor_s']) {
@@ -46,6 +46,27 @@ for (const type of ['changeFloor_m','changeFloor_s']) {
         assert.equal(data.Stair_List_0,'downFloor');
     });
 }
+
+test('地图、跳跃和图片积木不丢单边坐标，允许双空、0 及成对表达式',()=>{
+    const {block,data,check}=setup('jump_s');
+    assert.equal(check(),undefined);
+    data.PosString_2='0';
+    data.PosString_3='';
+    assert.match(check(),/终点/);
+    data.PosString_3='flag:y';
+    assert.equal(check(),undefined);
+    block.type='setBlock_s';
+    data.EvalString_1='1,2';
+    data.EvalString_2='3';
+    assert.match(check(),/数量不一致/);
+    data.EvalString_2='0,3';
+    assert.equal(check(),undefined);
+    block.type='moveImage_s';
+    data.PosString_0='flag:x';
+    assert.match(check(),/同时填写/);
+    block.isEnabled=()=>false;
+    assert.equal(check(),undefined);
+});
 
 test('加载积木、撤销、工具箱和无关积木不能触发楼梯模式切换',()=>{
     const {events,input,block,data}=setup();

@@ -84,6 +84,10 @@
     "acorn.min.js",
     "tern.min.js"
   ],
+  "blocklyRelease": {
+    "MotaActionParser.js": "75784:3147120070",
+    "MotaAction.g4": "144476:3380026949"
+  },
   "entryPaths": [
     "thirdparty/awesomplete.css",
     "thirdparty/acorn8.js",

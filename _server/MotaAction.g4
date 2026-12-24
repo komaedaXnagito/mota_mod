@@ -989,7 +989,7 @@ if (EvalString_0==''){
     else title='\\t['+EvalString_0+','+EvalString_1+']';
 }
 var pos = '';
-if (PosString_0 || PosString_1) {
+if (PosString_0 || PosString_1 || PosString_2) {
     if (EvalString_2) throw new Error('对话框效果和起点像素位置只能设置一项！');
     pos = '[' + (PosString_0||0) + ',' + (PosString_1||0);
     if (PosString_2) pos += ',' + PosString_2;
@@ -1021,7 +1021,7 @@ tooltip : text：显示一段文字（剧情）,选项较多请右键点击帮�
 helpUrl : /_docs/#/instruction
 previewBlock : true
 allIds : ['EvalString_1']
-default : ["小妖精","fairy","","","","",0,"欢迎使用事件编辑器(双击方块可直接预览)",null]
+default : ["小妖精","fairy","","","","",0,false,"欢迎使用事件编辑器(双击方块可直接预览)",null]
 var title='';
 if (EvalString_0==''){
     if (EvalString_1=='' )title='';
@@ -1031,7 +1031,7 @@ if (EvalString_0==''){
     else title='\\t['+EvalString_0+','+EvalString_1+']';
 }
 var pos = '';
-if (PosString_0 || PosString_1) {
+if (PosString_0 || PosString_1 || PosString_2) {
     if (EvalString_2) throw new Error('对话框效果和起点像素位置只能设置一项！');
     pos = '[' + (PosString_0||0) + ',' + (PosString_1||0);
     if (PosString_2) pos += ',' + PosString_2;
@@ -2192,9 +2192,16 @@ if (Reverse_List_0 && Reverse_List_0 != 'null') {
     Reverse_List_0 = ', "reverse": "' + Reverse_List_0 + '"';
 } else Reverse_List_0 = '';
 var async = Bool_0?', "async": true':'';
+// 留空的宽高使用引擎默认值，不能输出 JSON 无法读取的空数组项。
+var rect = function (x, y, w, h) {
+    var fields = [x, y];
+    if (w || h) fields.push(w || 'null');
+    if (h) fields.push(h);
+    return '[' + fields.join(',') + ']';
+};
 var code = '{"type": "showImage", "code": '+NInt_0+', "image": "'+EvalString_0+'"'+Reverse_List_0+', '+
-           '"sloc": ['+PosString_0+','+PosString_1+','+PosString_2+','+PosString_3+'], '+
-           '"loc": ['+PosString_4+','+PosString_5+','+PosString_6+','+PosString_7+'], '+
+           '"sloc": '+rect(PosString_0,PosString_1,PosString_2,PosString_3)+', '+
+           '"loc": '+rect(PosString_4,PosString_5,PosString_6,PosString_7)+', '+
            '"opacity": '+Number_0+', "time": '+Int_0+async+'},\n';
 return code;
 */;
@@ -2361,7 +2368,7 @@ setWeather_s
     
 
 /* setWeather_s
-tooltip : setWeather：更改天气
+tooltip : setWeather：选择「无」会清除天气，此时强度和持续选项不生效。
 helpUrl : /_docs/#/instruction
 default : [null,1,true]
 colour : this.soundColor
@@ -2871,7 +2878,7 @@ choicesContext
 /* choicesContext
 tooltip : 选项的选择
 helpUrl : /_docs/#/instruction
-default : ["提示文字:红钥匙","","","","",false]
+default : ["提示文字:红钥匙","","","","","",false]
 allIds : ['IdString_0']
 colour : this.subColor
 ColorString_0 = ColorString_0 ? (', "color": ['+ColorString_0+']') : '';
@@ -2895,8 +2902,8 @@ tooltip : 弹出确认框
 helpUrl : /_docs/#/instruction
 default : ["确认要xxx吗?",0,false,false]
 previewBlock : true
-Bool_0 = Bool_0?', "default": true':''
-Bool_1 = Bool_1 ? (', "norecord": ' + Bool_1) : '';
+Bool_0 = Bool_0 ? ', "norecord": true' : '';
+Bool_1 = Bool_1 ? ', "default": true' : '';
 Int_0 = Int_0 ? (', "timeout": '+Int_0) : '';
 var code = ['{"type": "confirm"'+Int_0+Bool_0+Bool_1+', "text": "',EvalString_Multi_0,'",',
     block.isCollapsed()?' "_collapsed": true,':'',
@@ -3633,7 +3640,8 @@ default : [false,"alert(core.getStatus(\"atk\"));"]
 colour : this.dataColor
 doubleclicktext : RawEvalString_0
 Bool_0 = Bool_0?', "async": true':'';
-var code = '{"type": "function"'+Bool_0+', "function": "function(){\\n'+JSON.stringify(RawEvalString_0).slice(1,-1).split('\\\\n').join('\\n')+'\\n}"},\n';
+var body = MotaActionFunctions.scriptFromField(RawEvalString_0);
+var code = '{"type": "function"'+Bool_0+', "function": '+JSON.stringify("function(){\n"+body+"\n}")+'},\n';
 return code;
 */;
 
@@ -3752,7 +3760,7 @@ idString_e
 
 /* idString_e
 colour : this.idstring_eColor
-default : ["变量：生命"]
+default : ["flag:生命"]
 var code = IdString_0;
 return [code, Blockly.JavaScript.ORDER_ATOMIC];
 */;
@@ -4272,5 +4280,13 @@ this.block('idTemp_e').output='idString_e';
 /* Functions
 
 MotaActionParser()
+
+// 单行积木里区分脚本的实际换行和字符串中的反斜杠 n，双击编辑时按相反顺序还原。
+MotaActionFunctions.scriptToField = function (text) {
+  return text.replace(/\\/g, '\\\\').replace(/\r\n?|\n/g, '\\n');
+}
+MotaActionFunctions.scriptFromField = function (field) {
+  return field.replace(/\\(\\|n)/g, function (_, ch) { return ch === 'n' ? '\n' : ch; });
+}
 
 */
