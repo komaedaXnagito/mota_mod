@@ -4,6 +4,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
     'use strict';
     const useLocal = options?.useLocal === true;
     const preview = options?.previewFloor === true;
+    const table = options?.previewTable === true;
     const file = path.split(/[\\/]/).pop().toLowerCase();
     const eol = diskText.includes('\r\n') ? '\r\n' : '\n';
     const raw = node => node ? node.text.slice(node.start, node.end) : '已删除';
@@ -15,6 +16,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
     };
 
     function read(text, diskTarget) {
+        const helpers = new Map();
         let statements;
         try {
             statements = parser.parse(text, {ecmaVersion:'latest', sourceType:'script'}).body
@@ -33,6 +35,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
                 if (id.name === diskTarget) return true;
                 if (init?.type !== 'FunctionExpression' || init.async || init.generator)
                     invalid('插件表外只支持普通辅助函数');
+                helpers.set(id.name, text.slice(init.start, init.end).replace(/\r\n?/g, '\n'));
                 return false;
             });
         }
@@ -77,6 +80,8 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             } else if (node.type === 'ArrayExpression') {
                 result.list = node.elements.map(visit);
             } else if (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+                if (table && !['functions.js','plugins.js'].includes(file))
+                    invalid('数据表内包含函数，需重载工程');
                 result.code = raw(result).replace(/\r\n?/g, '\n');
             } else if (node.type === 'Literal' && !node.regex && node.bigint == null) {
                 result.value = node.value;
@@ -89,6 +94,15 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             return result;
         }
         const root = visit(data);
+        if (table && (file === 'functions.js' || file === 'plugins.js')) {
+            // 保留节点种类的区别，不能把看起来像函数的字符串当成要安装的方法。
+            const groups = file === 'plugins.js' ? [root] : root.fields.values();
+            for (const group of groups) {
+                if (!group.fields) invalid('脚本分组不是对象');
+                for (const fn of group.fields.values())
+                    if (fn.code == null && fn.value !== null) invalid('脚本条目不是函数');
+            }
+        }
         if (floor) {
             for (const [key, value] of root.fields) {
                 if (!layer.test(key)) continue;
@@ -121,7 +135,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
                     key === 'height' && value.value === map?.length) value.empty = true;
             }
         }
-        return {root, target, floor};
+        return {root, target, floor, helpers};
     }
 
     const base = read(baseText), local = localText === baseText ? base : read(localText);
@@ -158,7 +172,8 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
     const details = [], edits = [];
     let structuralConflict = false;
     const result = (text, canResolve = false) => ({
-        text, conflicts:details.map(one => one.path), details, external, canResolve
+        text, conflicts:details.map(one => one.path), details, external, canResolve,
+        ...(table ? {helpers:disk.helpers} : {})
     });
     // 预览时只推进已接收位置的基线。冲突处继续用上次共同版本，下次保存仍会弹出对比框。
     let nextBase;
@@ -168,9 +183,18 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             out.floor = plain(root);
             out.changed = !same(local.root, root);
             out.baseline = details.length ? base.target + ' = ' + JSON.stringify(nextBase) : diskText;
+        } else if (table) {
+            out.before = plain(local.root);
+            out.after = plain(root);
+            if (file === 'data.js') {
+                out.base = plain(base.root);
+                out.disk = plain(disk.root);
+            }
+            out.baseline = 'var ' + disk.target + ' = ' + raw(disk.root);
         }
         return out;
     }
+    if (table && !external) return result(diskText);
     if (preview) {
         if (!disk.floor || disk.root.badSize || !disk.root.fields.get('map')?.list?.[0]?.list.length)
             invalid('楼层地图缺失或尺寸不匹配');

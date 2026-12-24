@@ -45,9 +45,12 @@ function createPlayMapSync(editor, core, gameWindow) {
                     const text = JSON.stringify(item[field]);
                     if (JSON.stringify(prev[field]) === text) continue;
                     if (checkOnly) return true;
+                    if (JSON.stringify(source[field]) === text) continue;
                     const targets = [source];
-                    // 剧情指定的怪物数值仍优先于图块基础值。
-                    if (key !== 'enemys' || game.status.hero.flags.enemyInfo?.[id]?.[field] == null) targets.push(live);
+                    // 外部工程表可能已经应用过同一份更新，不能再覆盖本局剧情或脚本改写的属性。
+                    const override = key === 'enemys' && Object.hasOwn(game.status.hero.flags.enemyInfo?.[id] || {}, field);
+                    if (!override && (field === 'useItemEvent' || JSON.stringify(live[field]) === JSON.stringify(source[field])))
+                        targets.push(live);
                     for (const target of targets) {
                         if (text === undefined) delete target[field];
                         else target[field] = gameWindow.JSON.parse(text);
@@ -146,7 +149,7 @@ function createPlayMapSync(editor, core, gameWindow) {
         }
     }
 
-    function sync(all, {initial = false, checkOnly = false} = {}) {
+    function sync(all, {initial = false, checkOnly = false, redraw = false, refresh = false} = {}) {
         const reordered = core.floorIds.length !== game.floorIds.length ||
             core.floorIds.some((id, i) => id !== game.floorIds[i]);
         if (checkOnly && reordered) return true;
@@ -212,7 +215,7 @@ function createPlayMapSync(editor, core, gameWindow) {
         lastFloor = editor.currentFloorId;
         if (autoEvents.size || reordered) refreshAutoEvents(autoEvents, initial);
         const dataChanged = !initial && updateTables();
-        if (!initial && edits.some(edit => edit.id === game.status.floorId)) {
+        if (!initial && (redraw || edits.some(edit => edit.id === game.status.floorId))) {
             // drawMap 会清除天气和界面。只重绘地图，清除旧图块的动画和大图画布。
             game.removeGlobalAnimate();
             game.dom.gif.innerHTML = '';
@@ -220,8 +223,9 @@ function createPlayMapSync(editor, core, gameWindow) {
                 if (name.startsWith('_bigImage_')) game.deleteCanvas(name);
             game.generateGroundPattern();
             game.redrawMap();
+            if (redraw) game.drawHero();
             game.updateStatusBar();
-        } else if (dataChanged) game.updateStatusBar();
+        } else if (dataChanged || refresh) game.updateStatusBar();
         else if (!initial && autoEvents.size) game.checkAutoEvents();
         external.clear();
         resized = skipped;
@@ -233,7 +237,7 @@ function createPlayMapSync(editor, core, gameWindow) {
     return {
         prepare: () => sync(true, {initial:true}),
         floorChanged(id) { external.add(id); },
-        apply: (all = false) => sync(all),
+        apply: (all = false, updates) => sync(all, updates),
         hasChanges: (all = false) => sync(all, {checkOnly:true})
     };
 }

@@ -10,7 +10,9 @@ function installLiveAssets(hooks) {
     const save = (method, ...args) => new Promise((resolve, reject) => {
         file[method](...args, error => error ? reject(error) : resolve());
     });
+    let running = 0;
     async function run(action) {
+        running++;
         controls.forEach(button => button.disabled = true);
         try {
             const message = await action();
@@ -18,6 +20,7 @@ function installLiveAssets(hooks) {
         } catch (error) {
             status('素材更新失败，' + (error.message || error), 'problem');
         } finally {
+            running--;
             controls.forEach(button => button.disabled = false);
         }
     }
@@ -46,7 +49,7 @@ function installLiveAssets(hooks) {
         }
         if (changed) window.editor_multi?.ternServer?.reset?.();
     }
-    function rebuild({oldId, newId, autotile} = {}) {
+    function rebuild({oldId, newId, autotile, external} = {}) {
         core.status.id2number = {};
         core.status.number2Block = {};
         core.icons.allIconIds = null;
@@ -88,14 +91,14 @@ function installLiveAssets(hooks) {
             return tile && {...info, ...tile};
         }).filter(Boolean);
         config.set('shortcut', ui.shortcut, false);
-        config.set('lastUsed', recent);
+        config.set('lastUsed', recent, !external);
         editor.info = resolve(editor.info);
         editor.mode.info = resolve(editor.mode.info);
         drawSheet();
         refreshAssets({oldId, newId});
         editor.updateMap();
         syncHints(oldId);
-        if (!el('inspector').hidden && el('left3').classList.contains('shown')) {
+        if (!external && !el('inspector').hidden && el('left3').classList.contains('shown')) {
             if (editor.info?.images) editor.mode.change('enemyitem');
             else el('closePanel').click();
         }
@@ -211,4 +214,5 @@ function installLiveAssets(hooks) {
             return msg.split('！')[0];
         });
     }).observe(tip, {childList:true});
+    return {rebuild, get busy() { return running > 0; }};
 }

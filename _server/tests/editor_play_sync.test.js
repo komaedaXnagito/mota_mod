@@ -96,3 +96,64 @@ test('无关写入、过期回调和旧试玩会话不改变提示，保存失�
     callbacks[5]('旧会话');
     assert.equal(state(),'ok');
 });
+
+test('内嵌试玩启动、暂停、剧情和解码之间的更新按会话隔离，等待恢复后合并重绘', async () => {
+    const nodes = {}, commits = [];
+    const element = () => ({
+        addEventListener(){}, setAttribute(){}, append(){}, prepend(){}, after(){}, focus(){},
+        querySelectorAll:()=>[], querySelector:()=>({}), remove(){}, replaceChildren(){},
+        lastElementChild:{}, children:[], style:{}, dataset:{}, classList:{contains(){},toggle(){},add(){},remove(){}}
+    });
+    const document = {getElementById:id => nodes[id] ||= element(), createElement:element,
+        addEventListener(){}, activeElement:{matches(){return false;}}};
+    let tick, changed, published = 0;
+    const status = {played:true, floorId:'B', hero:{loc:{x:5,y:2},flags:{}}};
+    const game = {status, values:{redGem:1}, data:{values:{redGem:1}}, isMoving:()=>false};
+    const win = {core:game, Object, JSON, addEventListener(){}};
+    const editor = {currentFloorId:'A',uifunctions:{},fs:{},drawEventBlock(){}};
+    const context = vm.createContext({
+        editor, core:{}, document, window:{workshopPlayState:{ready:()=>!status.event}},
+        AbortController, queueMicrotask, setInterval(fn){tick=fn;}, clearInterval(){},
+        async startWorkshopPlay(frame,{prepare}) {await Promise.resolve(); prepare(win); return win;},
+        createPlayMapSync() {return {
+            prepare(){}, floorChanged(id){changed=id;}, hasChanges:()=>!!changed,
+            apply(all,u){commits.push([changed,u.redraw,u.refresh]); changed=undefined;}
+        };}
+    });
+    for (const file of ['editor_play_project','editor_play'])
+        vm.runInContext(fs.readFileSync(require.resolve('../' + file + '.js'), 'utf8'), context);
+    context.createPlayInspector = () => ({refresh(){}});
+    const play = context.installWorkshopPlay({icon(){}});
+    const gem = n => play.projectChanged({table:'data', before:{values:{redGem:n-1}}, after:{values:{redGem:n}}});
+    const picture = () => play.projectChanged({path:'project/images/a.png', async apply(){return () => published++;}});
+    const launching = nodes.playTitle.onclick();
+    gem(2);
+    await launching;
+    assert.equal(game.values.redGem,2);
+    nodes.playSync.onclick();
+    play.floorChanged('A');
+    gem(3);
+    picture();
+    await Promise.resolve();
+    tick();
+    assert.match(nodes.playSyncState.title,/暂停/);
+    status.event = {id:'action'};
+    nodes.playSync.onclick();
+    assert.match(nodes.playSyncState.title,/事件/);
+    assert.equal(game.values.redGem,2);
+    delete status.event;
+    tick();
+    assert.equal(game.values.redGem,3);
+    assert.equal(published,0);
+    assert.match(nodes.playSyncState.title,/正在加载/);
+    await Promise.resolve();
+    tick();
+    assert.equal(published,1);
+    assert.deepEqual(commits,[[undefined,false,true],['A',false,true],[undefined,true,false]]);
+    assert.match(nodes.playSyncState.title,/已同步/);
+    picture();
+    tick();
+    nodes.playStop.onclick();
+    await Promise.resolve();
+    assert.equal(published,1);
+});

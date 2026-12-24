@@ -116,6 +116,8 @@ def build_entry(html):
                  "editor_batch_items.js", "editor_flow_selection.js", "editor_block_selection.js",
                  "editor_map_selection.js", "editor_merge.js", "editor_write_guard.js", "editor_project_saves.js",
                  "editor_floor_watch.js", "editor_floor_reload.js",
+                 "editor_project_watch.js", "editor_project_reload.js", "editor_table_reload.js",
+                 "editor_script_reload.js", "editor_resource_reload.js", "editor_play_project.js",
                  "editor_play_runtime.js", "editor_play_map.js",
                  "editor_play_state.js", "editor_play.js"):
         if html.count(f'<script src="_server/{name}"></script>') != 1:

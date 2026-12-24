@@ -35,6 +35,7 @@ function installWorkshopPlay(hooks) {
     function stop() {
         if (!session) return;
         session.controller.abort();
+        hooks.onStop?.();
         clearInterval(session.timer);
         session.frame.remove();
         session = null;
@@ -113,6 +114,8 @@ function installWorkshopPlay(hooks) {
         const frame = document.createElement('iframe'), controller = new AbortController();
         frame.title = '魔塔实时试玩';
         const s = session = {frame, controller, floor:editor.currentFloorId, pending:false, all:false,
+            project:createPlayProjectSync({signal:controller.signal, onReloadRequired:hooks.onReloadRequired,
+                onRecovered:hooks.onRecovered}),
             actions:[], saving:new Map(), saveErrors:new Map()};
         show(true);
         toggle.classList.add('running');
@@ -135,6 +138,7 @@ function installWorkshopPlay(hooks) {
             });
             if (s !== session) return;
             s.game = win.core;
+            s.win = win;
             loading.hidden = true;
             win.addEventListener('keydown', e => {
                 if (e.key !== 'F6') return;
@@ -190,10 +194,12 @@ function installWorkshopPlay(hooks) {
         else renderSync(s);
     });
     function sync(s) {
-        if (!auto || !s.pending || !state.ready(s.game)) return;
-        s.pending = false;
+        if (!auto || !(s.pending || s.project.pending) || !state.ready(s.game)) return;
         try {
-            s.maps.apply(s.all);
+            const update = s.project.apply(s.win);
+            if (!s.pending && !update.redraw && !update.refresh) return;
+            s.pending = false;
+            s.maps.apply(s.all, update);
             s.resizeError = null;
         } catch (err) {
             if (!err.resized) {
@@ -403,6 +409,14 @@ function installWorkshopPlay(hooks) {
             if (!session?.maps) return;
             session.maps.floorChanged(id);
             checkChanges(session);
+        },
+        projectChanged(change) {
+            if (!session || session.loadError) return;
+            session.project.enqueue(change);
+            renderSync(session);
+        },
+        cancelProjectChange(path) {
+            if (session?.project.cancel(path)) renderSync(session);
         }
     };
 }
@@ -417,19 +431,21 @@ function describePlaySync(s, auto) {
     if (!s.game) return ['idle','载入中',''];
     const status = s.game.status;
     const idle = !status.played || !status.floorId || status.gameOver;
-    if (s.pending || s.actions.length) {
+    const pending = s.pending || s.project?.pending;
+    if (pending || s.actions.length) {
         let reason = '';
-        if (s.pending && !auto) reason = '自动同步已暂停';
+        if (pending && !auto) reason = '自动同步已暂停';
         else if (idle) reason = '等待开始游戏';
         else if (status.replay?.replaying) reason = '等待回放结束';
         else if (status.preview?.enabled) reason = '等待预览结束';
         else if (status.event?.id || status.lockControl) reason = '等待事件结束';
         else if (s.game.isMoving()) reason = '等待移动结束';
         else if (status.replay?.animate || s.game.hasAsync?.()) reason = '等待动画结束';
-        else reason = '正在应用修改…';
+        else reason = s.project?.waiting || '正在应用修改…';
         if (s.actions.length) reason += ' · ' + s.actions.length + ' 项调试操作';
         return ['pending','待同步',reason];
     }
+    if (s.project?.error) return ['error','部分未同步',s.project.error];
     if (s.resizeError) return ['error','部分未同步',s.resizeError.message];
     if (idle) return ['idle',status.gameOver ? '本局已结束' : '等待开始游戏',''];
     return ['ok','已同步',auto ? '' : '自动同步已暂停'];

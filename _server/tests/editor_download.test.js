@@ -24,6 +24,9 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     assert.match(html,/function installWorkshopWriteGuard/);
     assert.match(html,/function createWorkshopFloorWatcher/);
     assert.match(html,/function installWorkshopFloorReload/);
+    for (const fn of ['createWorkshopProjectWatcher','installWorkshopProjectReload','createWorkshopTableReload',
+        'prepareWorkshopScripts','createWorkshopResourceReload','createPlayProjectSync'])
+        assert.ok(html.includes('function ' + fn + '('),fn);
     assert.match(html,/function installWorkshopPlay/);
     assert.match(html,/function installWorkshopDownload/);
     assert.match(html,/function installWorkshopAssetLayout/);

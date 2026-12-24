@@ -33,7 +33,8 @@ def add_header(r):
 	r.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
 	r.headers["Pragma"] = "no-cache"
 	r.headers["Expires"] = "0"
-	r.headers['Cache-Control'] = 'public, max-age=0'
+	if request.endpoint != 'workshop_files':
+		r.headers['Cache-Control'] = 'public, max-age=0'
 	return r
 
 def is_sub(filename):
@@ -60,6 +61,53 @@ def get_file(path):
 @app.route('/', methods=['GET'])
 def root():
 	return static_file('index.html')
+
+# 工坊轮询时只返回固定工程目录的修改时间和大小。客户端不能指定扫描路径。
+@app.route('/__workshop_files__', methods=['GET'])
+def workshop_files():
+	import stat
+	files = {}
+	skip = ('node_modules', '__pycache__', '_saves', 'tests', 'test', 'cache')
+	projects = ('project', 'libs', 'extensions')
+	editors = ('_server', 'editor-modern')
+	dependencies = ('css', 'table', 'blockly', 'monaco', 'CodeMirror', 'thirdparty', 'vendor')
+	root = os.path.realpath('.') + os.sep
+
+	def included(folder, name):
+		if not folder:
+			return name in ('index.html', 'main.js', 'styles.css', 'logo.png') or (name.startswith('editor') and name.endswith('.html'))
+		base, _, sub = folder.partition('/')
+		if base in projects:
+			return folder != 'libs/thirdparty' or name.endswith('.js')
+		if not sub:
+			return (name.startswith('editor') and name.endswith(('.js', '.css'))) or name in ('template.html', 'fs.js', 'MotaAction.g4', 'MotaActionParser.js')
+		return sub in dependencies and name.endswith(('.js', '.css'))
+
+	def visit(folder):
+		if folder and not os.path.realpath(folder).startswith(root):
+			return
+		# Windows 的 scandir 已经带有时间戳和大小，无需对每个文件再解析绝对路径。
+		fast = hasattr(os, 'scandir')
+		entries = os.scandir(folder or '.') if fast else os.listdir(folder or '.')
+		for entry in entries:
+			name = entry.name if fast else entry
+			if name.startswith('.') or name.lower().endswith(('~', '.bak', '.tmp', '.swp', '.pyc')):
+				continue
+			path = folder + '/' + name if folder else name
+			try:
+				info = entry.stat(follow_symlinks=False) if fast else os.lstat(path)
+			except OSError:
+				continue  # 文件可能正在被外部编辑器替换
+			if getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 1024):
+				continue
+			if stat.S_ISDIR(info.st_mode) and name.lower() not in skip:
+				if path.split('/')[0] in projects or path in editors or (folder in editors and name in dependencies):
+					visit(path)
+			elif stat.S_ISREG(info.st_mode) and included(folder, name):
+				files[path] = '%s:%s' % (getattr(info, 'st_mtime_ns', info.st_mtime), info.st_size)
+
+	visit('')
+	return Response(json.dumps({'version': 1, 'files': files}), mimetype='application/json')
 
 @app.route('/__all_floors__.js', methods=['GET'])
 def all_floors():

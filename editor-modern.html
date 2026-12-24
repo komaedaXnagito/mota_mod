@@ -245,6 +245,20 @@ body {
 #notice.problem {color:var(--error)}
 #notice.done {color:var(--accent)}
 #issueCount {flex:none;color:var(--error);font-size:12px;min-height:22px;padding:1px 6px}
+#reloadCount {flex:none;font-size:12px;color:#f4b252;border:1px solid currentColor;
+    border-radius:5px;background:transparent;cursor:pointer;padding:2px 6px}
+.light #reloadCount {color:#8f5100}
+#reloadDialog {width:min(470px,90vw);padding:20px;color:var(--text);background:var(--surface);
+    border-radius:12px;border:1px solid var(--edge);box-shadow:var(--shade)}
+#reloadDialog::backdrop {background:#05071088}
+#reloadDialog h2 {font-size:16px;margin:0}
+#reloadDialog p,#reloadList {font-size:13px;color:var(--secondary);line-height:1.6}
+#reloadList {padding:0;margin:12px 0;max-height:45vh;overflow:auto;list-style:none;user-select:text}
+#reloadList li {border-top:1px solid var(--edge);padding:9px 0;overflow-wrap:anywhere}
+#reloadList strong {display:block;font:13px var(--mono);color:var(--text)}
+#reloadDialog form {display:flex;justify-content:flex-end}
+#reloadDialog button {border:1px solid var(--edge);background:var(--raised);color:var(--text);
+    border-radius:6px;padding:7px 12px;cursor:pointer}
 #pluginIssue {position:fixed;left:14px;bottom:calc(var(--foot) + 10px);z-index:4010;
     width:min(470px,calc(100vw - 28px));max-height:65vh;overflow:auto;padding:14px;
     border:1px solid var(--edge);border-radius:11px;background:var(--surface);box-shadow:var(--shade);user-select:text}
@@ -1518,6 +1532,7 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
     <footer class="statusbar">
         <span id="project" data-icon="folder"><span id="projectName"></span></span><i class="sep"></i>
         <span id="saveState">已保存</span><i class="sep"></i>
+        <button id="reloadCount" hidden aria-haspopup="dialog" aria-controls="reloadDialog"></button>
         <button id="issueCount" aria-controls="pluginIssue" hidden></button><span id="notice" role="status"></span>
         <div id="workshopDownload" hidden>
             <button type="button" id="downloadWorkshop" data-icon="download" title="下载新版编辑器 ZIP"><span>下载编辑器</span></button>
@@ -1570,6 +1585,12 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
     <div id="panels" class="main"></div>
 </section>
 <aside id="fileSaveNotice" hidden><span role="status"></span><button data-icon="close" title="关闭保存提示"></button></aside>
+<dialog id="reloadDialog" aria-labelledby="reloadHeading">
+    <h2 id="reloadHeading">以下文件尚未完全同步</h2>
+    <p>当前草稿和试玩进度已保留。可继续编辑，或修正文件后等待自动检测。需要重新打开工程时，请先保存草稿，重载会结束本局试玩。</p>
+    <ul id="reloadList"></ul>
+    <form method="dialog"><button autofocus>继续编辑</button></form>
+</dialog>
 <dialog id="saveConflict" aria-labelledby="conflictHeading" aria-describedby="conflictExplain">
     <header>
         <h2 id="conflictHeading" data-icon="warning">同一处内容有不同修改</h2>
@@ -1766,9 +1787,15 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <script src="_server/editor_project_saves.js"></script>
 <script src="_server/editor_floor_watch.js"></script>
 <script src="_server/editor_floor_reload.js"></script>
+<script src="_server/editor_project_watch.js"></script>
+<script src="_server/editor_script_reload.js"></script>
+<script src="_server/editor_table_reload.js"></script>
+<script src="_server/editor_resource_reload.js"></script>
+<script src="_server/editor_project_reload.js"></script>
 <script src="_server/editor_play_runtime.js"></script>
 <script src="_server/editor_play_map.js"></script>
 <script src="_server/editor_play_state.js"></script>
+<script src="_server/editor_play_project.js"></script>
 <script src="_server/editor_play.js"></script>
 <script>
 (function () {
@@ -1972,10 +1999,13 @@ async function boot() {
             theme(document.documentElement.classList.contains('light'));
             const saves=installWorkshopSaves();
             const view=start(saves);
-            const play=installWorkshopPlay({local, tiles, drawTile, icon, changeFloor, dirty, getPanel:()=>activePanel});
+            const report=installWorkshopReloadNotices(saves.inform);
+            const play=installWorkshopPlay({local, tiles, drawTile, icon, changeFloor, dirty, getPanel:()=>activePanel,
+                onReloadRequired:report.play, onRecovered:report.play, onStop:report.stop});
             $('loading').hidden=true;
             if(local) local.ready(status);
-            installWorkshopFloorReload({local,saves,play,...view});
+            installWorkshopFloorReload({local,saves,play,report,...view});
+            installWorkshopProjectReload({local,saves,play,report,...view.project});
             if(issues.length) showIssue(issueIndex);
         } catch(error) {fail(error)}
     });
@@ -2095,7 +2125,7 @@ function installLiveTables() {
         const scroll=editor.mode.dom[mode].querySelector('.leftTabContent');
         const top=scroll?.scrollTop;
         editor.mode[mode]();
-        forms.open(mode,visual);
+        forms.open(mode,visual,true);
         if(query) { $('fieldQuery').value=query;filterRows() }
         if(scroll) scroll.scrollTop=top;
     }
@@ -2316,11 +2346,11 @@ function propertyPanels() {
         });
         refreshProject();
     }
-    function open(panel,visual=true) {
+    function open(panel,visual=true,keepEntry=false) {
         mode=panel;
         side=inspector.classList.contains('side');
         const library=libraryModes.includes(mode);
-        selectedKey='';
+        if(!keepEntry) selectedKey='';
         redraw=null;
         fields.clear();
         for(const row of all('tr[id][data-field]',editor.mode.dom[mode])) {
@@ -3830,9 +3860,22 @@ function propertyPanels() {
         const row=all('[data-setting]',content).find(el=>el.dataset.setting===f.key);
         if(row) revealSearchField(row,term);
     }
+    // 编辑中的 Monaco / Blockly 不重建。更新它对应的已保存原文，保存草稿时原有
+    // 的版本比较就能提示同一条目已在外部变更。其他草稿仍按字段路径保留。
+    function syncDraft(panel,after) {
+        if(!current||current.panel!==panel||!drafts.has(current.key)) return false;
+        for(const f of fields.values()) {
+            const value=panel==='functions'?after[f.module]?.[f.key.slice(f.module.length+1)]:
+                panel==='commonevent'?after.commonEvent[f.key]:after[f.key];
+            if(value!==undefined&&!core.same(value,f.value)) updateSource(f,value);
+        }
+        if(entrySource(panel,current.f)!==current.base) feedback('外部原文已变化，当前草稿已保留',true);
+        return true;
+    }
     const searchMeta={groups,sideGroups,labels,sideLabels,explanations,modules,entrySource,
         draft:(panel,path)=>drafts.get(draftKey(panel,{path}))};
     return {open,render,feedback,release,saveEntry,leaveField,initBlocks,locatePlugin,locateResult,searchMeta,
+        syncDraft, hasDraft:(panel,key)=>drafts.has(panel+":['"+key+"']"),
         flowKey:e=>current?.selection?.keydown(e),
         manageEntry:key=>manageEntry(key?fields.get(key):null)};
 }
@@ -5268,7 +5311,7 @@ function start(saves) {
     interactions();
     trackChanges(recordStroke);
     openResize=installLiveFloors({refreshFloors,status,dirty,rememberFloor:saves.rememberFloor});
-    installLiveAssets({refreshAssets,status});
+    const liveAssets=installLiveAssets({refreshAssets,status});
     const rebuild=installLiveTables();
     installBatchItems({tiles,drawTile,status,labels:forms.searchMeta.sideLabels,refresh:table=>{
         if(table==='enemys') core.material.enemys=core.enemys.getEnemys();
@@ -5283,7 +5326,58 @@ function start(saves) {
     installWorkshopSearch({icon,tileName,drawTile,tiles,meta:forms.searchMeta,navigate:openSearchResult});
     status();
     const floorPanel=()=>activePanel==='loc'||activePanel==='floor';
+    const tablePanels={data:'tower',events:'commonevent',functions:'functions',plugins:'plugins',
+        enemys:'enemyitem',items:'enemyitem',maps:'enemyitem',icons:'enemyitem'};
+    const project={
+        hasDraft:forms.hasDraft,
+        busy(path) {
+            const ui=editor.uivalues;
+            if(studio.inert||ui.holdingPath||ui.startPos||liveAssets.busy||$('resizeDialog').open) return true;
+            const table=/^project\/([a-z]+)\.js$/.exec(path)?.[1];
+            if($('batchDialog').open&&['enemys','items'].includes(table)) return true;
+            if(activePanel==='appendpic'&&(!table||tablePanels[table]==='enemyitem')) return true;
+            if(activePanel!==tablePanels[table]) return false;
+            if(editor.uievent?.isOpen||editor_multi.id||editor_blockly.id) return true;
+            return !libraryModes.includes(activePanel)&&inspector.querySelector('input:focus,textarea:focus,select:focus,[contenteditable]:focus');
+        },
+        refresh(table,before,after) {
+            const panel=tablePanels[table];
+            if(table==='data') {
+                $('projectName').textContent=core.firstData.title;
+                syncFloor();
+            }
+            if(table==='maps'||table==='icons'||table==='resource') {
+                core.status.number2Block={};
+                core.status.id2number={};
+                for(const id of core.floorIds) {
+                    clearWorkshopFloorCache(id);
+                    if(table==='maps') {
+                        for(const state of [core.initStatus,core.status])
+                            for(const block of state.maps[id]?.blocks||[])
+                                block.event=core.maps.getBlockByNumber(block.id).event;
+                    }
+                    const row=floorRows.get(id);
+                    if(row&&id!==editor.currentFloorId) thumbObserver.observe(row);
+                }
+                core.generateGroundPattern(editor.currentFloorId);
+            }
+            if(table==='icons') {
+                recordStroke();
+                liveAssets.rebuild({external:true});
+            }
+            else if(table!=='events') {
+                if(['enemys','items','resource','maps'].includes(table)) {
+                    core.status.number2Block={};
+                    refreshAssets();
+                }
+                if(core.status.checkBlock) core.status.checkBlock.cache={};
+                editor.updateMap();
+            }
+            if(panel&&panel===activePanel&&!forms.syncDraft(panel,after)) rebuild(panel);
+        }
+    };
     return {
+        project,
         recordStroke,
         busy(current) {
             const ui=editor.uivalues;

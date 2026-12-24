@@ -116,7 +116,7 @@ async function openWorkshopDirectory(bootstrapPath, icon, fail) {
         if (!loading.hidden && !loading.classList.contains('error')) fail(error);
     });
     return {
-        template, helpers:catalog.helpers, session,
+        template, helpers:catalog.helpers, session, root, files:catalog.files,
         connect() {
             const workerUrl = URL.createObjectURL(new Blob([worker], {type:'text/javascript'}));
             window.MonacoEnvironment.getWorker = (_, name) => new Worker(workerUrl, {name});
@@ -262,6 +262,7 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
     const resolveFile = path => workshopFloorPath(files, path);
     const fs = createEditorLocalFS(root, changed, resolveFile);
     win.fs = fs;
+    fs.resourceChanged = changed;
     if (win !== window) {
         // 老版扩展用 instanceof Array 判断读取结果。
         const read = fs.readdir;
@@ -491,5 +492,5 @@ function installWorkshopFiles(win, root, catalog, onFailure) {
             throw error;
         }
     }
-    return {urlFor, preview, previewPage, watchMaterials};
+    return {urlFor, preview, previewPage, watchMaterials, changed};
 }

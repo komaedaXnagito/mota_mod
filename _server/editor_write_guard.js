@@ -151,7 +151,7 @@ function installWorkshopWriteGuard(options) {
             try {
                 for (const {path, external, baseText, localText, diskText, text} of entries) {
                     const versions = {baseText, localText, diskText, text};
-                    onSaved?.(path, versions);
+                    onSaved?.(path, versions, external);
                     if (external) onMerged?.(path, versions);
                 }
             } finally { callback?.(null, result); }

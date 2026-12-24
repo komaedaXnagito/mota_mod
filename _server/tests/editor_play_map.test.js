@@ -4,6 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const read = file => fs.readFileSync(require.resolve(file), 'utf8');
 const createSync = vm.runInNewContext(read('../editor_play_map.js') + '\ncreatePlayMapSync');
+const createProject = vm.runInNewContext(read('../editor_play_project.js') + '\ncreatePlayProjectSync', {AbortController});
 
 // 让引擎与编辑器使用不同的 JS 全局对象。保留真实的图块解析、压缩存档、
 // 事件预编译和取图缓存，仅以计数器代替画布的重绘。
@@ -321,5 +322,83 @@ test('外部调整一层尺寸时原地图保留，其他层照常更新，恢�
     assert.equal(sync.apply(), 1);
     assert.equal(game.getBlockId(1,1,'B'), 'wall');
     assert.equal(game.getBlock(0,0,'B'), null);
+    assert.equal(sync.hasChanges(), false);
+});
+
+test('工程表与笔画同批提交，保留局内覆盖、已移除图块、点事件与图块脚本修改', () => {
+    const {editor, core, game, win, sync} = setup(), queue = createProject();
+    let heroes = 0;
+    game.drawHero = () => {heroes++;};
+    core.floors.A.events['2,0'] = {noPass:false, data:['点事件']};
+    sync.apply();
+    const before = structuredClone(game.maps.blocksInfo);
+    game.removeBlockByIndex(0);
+    const slime = game.getBlock(1,0);
+    slime.event.animate = 7;
+    const changes = {
+        21:{canPass:false}, 81:{canPass:false,doorInfo:{keys:{yellowKey:3}}},
+        201:{canPass:true,animate:2}, 1:{cannotIn:['left']}
+    };
+    const after = structuredClone(before);
+    for (const id in changes) Object.assign(after[id], changes[id]);
+    const oldIcons = game.icons.icons = {enemys:{slime:0}};
+    game.material.icons = structuredClone(oldIcons);
+    game.icons.allIconIds = ['slime'];
+    game.getBlockByNumber(1);
+    queue.enqueue({table:'maps', before, after});
+    queue.enqueue({table:'icons',before:structuredClone(oldIcons),after:{enemys:{slime:3}}});
+    editor.map[1][0] = {idnum:1};
+    assert.equal(game.getBlockId(0,1), null);
+    assert.equal(slime.event.noPass, true);
+    const updates = queue.apply(win);
+    assert.equal(queue.error, undefined);
+    assert.equal(updates.redraw, true);
+    sync.apply(false, updates);
+    assert.equal(game.redraws, 2);
+    assert.equal(heroes, 1);
+    assert.equal(game.getBlock(0,0), null);
+    assert.equal(slime.event.noPass, false);
+    assert.equal(slime.event.animate, 7);
+    assert.equal(game.getBlock(2,0).event.noPass, false);
+    assert.equal(game.getBlock(2,0).event.data[0], '点事件');
+    assert.equal(game.getBlock(2,0).event.doorInfo.keys.yellowKey, 3);
+    assert.equal(game.getBlock(0,1).event.cannotIn[0], 'left');
+    assert.equal(game.getBlockByNumber(1).event.cannotIn[0], 'left');
+    assert.equal(game.getBlock(2,0,'B').event.doorInfo.keys.yellowKey, 3);
+    assert.equal(game.material.icons.enemys.slime, 3);
+    assert.equal(game.icons.allIconIds, undefined);
+});
+
+test('外部道具、怪物与公共事件修改传入试玩窗口，不覆盖剧情或重复应用', () => {
+    const {game, win, core, sync} = setup(), queue = createProject();
+    const {items,enemys} = core.material;
+    game.items = {items:structuredClone(items)};
+    game.enemys = {enemys:structuredClone(enemys)};
+    game.material = structuredClone(core.material);
+    game.material.enemys.slime.atk = 33;
+    game.status.hero.flags.enemyInfo = {slime:{def:1}};
+    const nextEnemy = core.material.enemys = {slime:{hp:17, atk:12, def:5, special:[2], extra:60}};
+    const nextItem = core.material.items = {key:{cls:'tools',name:'新钥匙',useItemEvent:['开门']}};
+    queue.enqueue({table:'enemys', before:enemys, after:nextEnemy});
+    queue.enqueue({table:'items', before:items, after:nextItem});
+    game.events = {commonEvent:{旧:['旧']}};
+    queue.enqueue({table:'events',before:structuredClone(game.events),after:{commonEvent:{新:['剧情']}}});
+    const updates = queue.apply(win);
+    const firstEffect = game.material.items.key.useItemEvent;
+    const firstSpecial = game.enemys.enemys.slime.special;
+    sync.apply(false, updates);
+    assert.equal(game.material.items.key.useItemEvent, firstEffect);
+    assert.equal(game.enemys.enemys.slime.special, firstSpecial);
+    assert.equal(queue.error, undefined);
+    assert.equal(game.enemys.enemys.slime.atk, 12);
+    assert.equal(game.material.enemys.slime.atk, 33);
+    assert.equal(game.material.enemys.slime.def, 1);
+    assert.equal(game.material.enemys.slime.hp, 17);
+    assert.equal(game.material.enemys.slime.extra, 60);
+    assert.ok(game.material.enemys.slime.special instanceof win.Array);
+    assert.equal(game.material.items.key.name, '新钥匙');
+    assert.ok(game.material.items.key.useItemEvent instanceof win.Array);
+    assert.ok(game.events.commonEvent.新 instanceof win.Array);
+    assert.equal(game.events.commonEvent.旧, undefined);
     assert.equal(sync.hasChanges(), false);
 });

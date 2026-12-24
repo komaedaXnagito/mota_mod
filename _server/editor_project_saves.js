@@ -18,8 +18,9 @@ function workshopProjectVersions(editor, core, globals) {
         'functions_d6ad677b_427a_4623_b50f_a445a3b0ef8a',
         'plugins_bb40132b_638b_4a9f_b028_d3fe47acc8d1'
     ];
-    for (const name of names) {
-        const key = name.split('_')[0];
+    const variables = Object.fromEntries(names.map(name => [name.split('_')[0], name]));
+    function tableText(key) {
+        const name = variables[key];
         let text;
         if (key === 'functions') text = source(file.functionsJSON, file.functionsMap);
         else if (key === 'plugins') text = source(JSON.stringify(file.pluginsObj), file.pluginsMap);
@@ -32,7 +33,11 @@ function workshopProjectVersions(editor, core, globals) {
             });
             text = JSON.stringify(Object.fromEntries(records));
         } else text = JSON.stringify(globals[name]);
-        if (text) baselines.set('project/' + key + '.js', 'var ' + name + ' = ' + text);
+        if (text) return 'var ' + name + ' = ' + text;
+    }
+    for (const key of Object.keys(variables)) {
+        const text = tableText(key);
+        if (text) baselines.set('project/' + key + '.js', text);
     }
 
     function rememberFloor(floor) {
@@ -41,7 +46,7 @@ function workshopProjectVersions(editor, core, globals) {
         baselines.set('project/floors/' + id + '.js', 'main.floors.' + id + ' = ' + json);
     }
     for (const id of core.floorIds) rememberFloor(core.floors[id]);
-    return {baselines, rememberFloor};
+    return {baselines, rememberFloor, tableText, variables};
 }
 
 // 原版保存回调会直接清掉当前地图的未保存标记。等待文件锁或冲突选择时，
@@ -76,10 +81,11 @@ function preserveWorkshopFloorEdits(editor) {
 function installWorkshopSaves() {
     'use strict';
     const $ = id => document.getElementById(id);
-    const {baselines, rememberFloor} = workshopProjectVersions(editor, core, window);
+    const versions = workshopProjectVersions(editor, core, window);
+    const {baselines} = versions;
     const markFailed = preserveWorkshopFloorEdits(editor);
     const dialog = $('saveConflict'), key = $('conflictKey'), notice = $('fileSaveNotice');
-    let timer, noticePath, invalidate;
+    let timer, noticePath, invalidate, projectSaved;
     function inform(path, message, error = false) {
         if (!error && !notice.hidden && noticePath !== path && notice.classList.contains('problem')) return;
         noticePath = path;
@@ -160,15 +166,14 @@ function installWorkshopSaves() {
                 markFailed();
             inform(info.path, info.message, true);
         },
-        onSaved(path) {
+        onSaved(path, revision, merged) {
             if (noticePath === path) notice.hidden = true;
             const floor = /^project\/floors\/([^/]+)\.js$/i.exec(path);
             if (floor) invalidate?.(floor[1]);
+            else projectSaved?.(path, revision, merged);
         },
         onMerged(path) {
-            const next = path.startsWith('project/floors/') ? '正在同步地图。' :
-                '本页保留当前视图，重新打开工程可查看完整内容。';
-            inform(path, path + ' 已合并其他修改。' + next);
+            inform(path, path + ' 已合并其他修改，正在检查更新。');
         }
     });
     window.addEventListener('beforeunload', e => {
@@ -176,6 +181,7 @@ function installWorkshopSaves() {
         e.preventDefault();
         e.returnValue = '';
     });
-    return {rememberFloor, baselines, inform, get busy() { return guard.busy; },
+    return {...versions, inform, get busy() { return guard.busy; },
+        onProjectSaved(listener) { projectSaved = listener; },
         onFloorSaved(listener) { invalidate = listener; }};
 }

@@ -1,7 +1,7 @@
 // 只更新内存和视图。基线始终是已接收的磁盘内容，不把未保存的笔画写回文件。
 function installWorkshopFloorReload(options) {
     'use strict';
-    const {local, saves, play, busy, recordStroke, refresh} = options;
+    const {local, saves, play, busy, recordStroke, refresh, report} = options;
     const pathOf = id => 'project/floors/' + id + '.js';
     const pending = new Map(), failed = new Set();
     const serialize = (id, floor) => 'main.floors.' + id + ' = ' +
@@ -81,6 +81,7 @@ function installWorkshopFloorReload(options) {
             saves.baselines.set(path, result.baseline);
         }
         const recovered = failed.delete(id);
+        if (recovered) report?.(path);
         if (result.conflicts.length) {
             // 若用户撤销了本页冲突笔画，即使文件没再变化，也要重新尝试接收该格。
             const count = result.conflicts.length;
@@ -101,10 +102,12 @@ function installWorkshopFloorReload(options) {
         getPriorityIds:() => [play.getFloorId()], onChange,
         onError(id, error) {
             failed.add(id);
-            saves.inform(pathOf(id), id + ' 暂未更新，' + (error.message || error), true);
+            if (report) report(pathOf(id), '保留当前地图，' + (error.message || error));
+            else saves.inform(pathOf(id), id + ' 暂未更新，' + (error.message || error), true);
         }
     });
     saves.onFloorSaved(id => {
+        report?.(pathOf(id));
         failed.delete(id);
         pending.delete(id);
         watcher.invalidate(id);
