@@ -1764,6 +1764,8 @@ body .blocklyDropDownDiv .goog-option-selected {background:var(--wash);color:var
 <script src="_server/editor_merge.js"></script>
 <script src="_server/editor_write_guard.js"></script>
 <script src="_server/editor_project_saves.js"></script>
+<script src="_server/editor_floor_watch.js"></script>
+<script src="_server/editor_floor_reload.js"></script>
 <script src="_server/editor_play_runtime.js"></script>
 <script src="_server/editor_play_map.js"></script>
 <script src="_server/editor_play_state.js"></script>
@@ -1969,10 +1971,11 @@ async function boot() {
             editor.mobile_listen();
             theme(document.documentElement.classList.contains('light'));
             const saves=installWorkshopSaves();
-            start(saves);
-            installWorkshopPlay({local, tiles, drawTile, icon, changeFloor, dirty, getPanel:()=>activePanel});
+            const view=start(saves);
+            const play=installWorkshopPlay({local, tiles, drawTile, icon, changeFloor, dirty, getPanel:()=>activePanel});
             $('loading').hidden=true;
             if(local) local.ready(status);
+            installWorkshopFloorReload({local,saves,play,...view});
             if(issues.length) showIssue(issueIndex);
         } catch(error) {fail(error)}
     });
@@ -2149,6 +2152,7 @@ function installLiveTables() {
             status('表格配置已保存并应用','done');
         });
     };
+    return rebuild;
 }
 const libraryModes=['commonevent','functions','plugins'];
 const forms=propertyPanels();
@@ -5265,7 +5269,7 @@ function start(saves) {
     trackChanges(recordStroke);
     openResize=installLiveFloors({refreshFloors,status,dirty,rememberFloor:saves.rememberFloor});
     installLiveAssets({refreshAssets,status});
-    installLiveTables();
+    const rebuild=installLiveTables();
     installBatchItems({tiles,drawTile,status,labels:forms.searchMeta.sideLabels,refresh:table=>{
         if(table==='enemys') core.material.enemys=core.enemys.getEnemys();
         else core.material.items=core.items.getItems();
@@ -5278,6 +5282,26 @@ function start(saves) {
     }});
     installWorkshopSearch({icon,tileName,drawTile,tiles,meta:forms.searchMeta,navigate:openSearchResult});
     status();
+    const floorPanel=()=>activePanel==='loc'||activePanel==='floor';
+    return {
+        recordStroke,
+        busy(current) {
+            const ui=editor.uivalues;
+            if(studio.inert) return true;
+            if(!current) return false;
+            if(ui.holdingPath||ui.startPos||ui.bindSpecialDoor?.loc!=null||$('resizeDialog').open) return true;
+            // 等到地图属性编辑结束，避免重建表格时销毁输入框、积木或源码草稿。
+            return floorPanel() && (editor_multi.id||editor_blockly.id||editor.uievent?.isOpen||
+                inspector.querySelector('input:focus,textarea:focus,select:focus,[contenteditable]:focus'));
+        },
+        refresh(id,current) {
+            syncFloor();
+            searchFloors();
+            if(!current) paintFloor(id);
+            else if(floorPanel()) rebuild(activePanel);
+            else if(activePanel==='map') $('mapSize').textContent=editor.currentFloorData.width+' × '+editor.currentFloorData.height+' 格';
+        }
+    };
 }
 boot().catch(fail);
 })();

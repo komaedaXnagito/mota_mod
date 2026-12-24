@@ -57,6 +57,18 @@ test('从事件开始写入到地图应用完成，保存成功不能提前报�
     assert.equal(api.describePlaySync(s,true)[0], 'ok');
 });
 
+test('某层尺寸待重开时，其他层的修改仍显示等待原因和同步进度', () => {
+    const s = session();
+    s.resizeError = Error('MT2 的尺寸已变化，请重新开始试玩');
+    assert.equal(api.describePlaySync(s,true)[0], 'error');
+    s.pending = true;
+    assert.match(api.describePlaySync(s,false)[2], /暂停/);
+    s.game.status.event.id = 'action';
+    assert.match(api.describePlaySync(s,true)[2], /事件/);
+    s.pending = false;
+    assert.match(api.describePlaySync(s,true)[2], /MT2/);
+});
+
 test('无关写入、过期回调和旧试玩会话不改变提示，保存失败需由同一文件重试', () => {
     let current = session();
     const callbacks = [];

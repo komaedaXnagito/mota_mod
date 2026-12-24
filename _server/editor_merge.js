@@ -3,6 +3,7 @@
 function mergeWorkshopFile(path, baseText, localText, diskText, parser, options) {
     'use strict';
     const useLocal = options?.useLocal === true;
+    const preview = options?.previewFloor === true;
     const file = path.split(/[\\/]/).pop().toLowerCase();
     const eol = diskText.includes('\r\n') ? '\r\n' : '\n';
     const raw = node => node ? node.text.slice(node.start, node.end) : '已删除';
@@ -145,13 +146,37 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         return a.value === b.value;
     }
 
+    // 热更新只读取通过上述检查的数据，不用 eval 或动态插入 script。和编辑器
+    // 启动时的 replacerWithoutRecord 一致，楼层内的函数只保留源码字符串。
+    function plain(node) {
+        if (node.fields) return Object.fromEntries(Array.from(node.fields, ([k, v]) => [k, plain(v)]));
+        if (node.list) return Array.from(node.list, plain);
+        if (typeof node.value === 'number' && !Number.isFinite(node.value)) invalid('包含非有限数值');
+        return node.code ?? node.value;
+    }
     const external = !same(base.root, disk.root);
     const details = [], edits = [];
     let structuralConflict = false;
     const result = (text, canResolve = false) => ({
         text, conflicts:details.map(one => one.path), details, external, canResolve
     });
-    if (same(base.root, local.root) || same(local.root, disk.root)) return result(diskText);
+    // 预览时只推进已接收位置的基线。冲突处继续用上次共同版本，下次保存仍会弹出对比框。
+    let nextBase;
+    function finish(text, root) {
+        const out = result(text);
+        if (preview) {
+            out.floor = plain(root);
+            out.changed = !same(local.root, root);
+            out.baseline = details.length ? base.target + ' = ' + JSON.stringify(nextBase) : diskText;
+        }
+        return out;
+    }
+    if (preview) {
+        if (!disk.floor || disk.root.badSize || !disk.root.fields.get('map')?.list?.[0]?.list.length)
+            invalid('楼层地图缺失或尺寸不匹配');
+        if (!external) return result(diskText);
+    }
+    if (same(base.root, local.root) || same(local.root, disk.root)) return finish(diskText, disk.root);
     const resized = [base, local, disk].some(doc => doc.root.badSize || doc.root.dimensions !== base.root.dimensions);
     if (resized && external) {
         details.push({path:'地图尺寸', local:local.root.dimensions, disk:disk.root.dimensions});
@@ -175,9 +200,14 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
                 const before = at(a,y,x)?.value ?? 0, ours = at(b,y,x), theirs = at(c,y,x);
                 const left = ours?.value ?? 0, right = theirs?.value ?? 0;
                 const changed = left !== before && left !== right;
-                if (changed && right !== before && !useLocal)
+                if (changed && right !== before && !useLocal) {
                     details.push({path:name + '[' + x + ',' + y + ']',
                         local:ours ? raw(ours) : '0', disk:theirs ? raw(theirs) : '0'});
+                    if (preview) {
+                        if (!nextBase[name]?.length) nextBase[name] = grid.map(row => row.list.map(() => 0));
+                        nextBase[name][y][x] = before;
+                    }
+                }
                 if (changed && theirs) replace(theirs, String(left));
                 row.push(changed ? left : right);
             }
@@ -219,7 +249,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         patch(at, at, body.replace(/\r\n?|\n/g, eol) + (trailing ? ',' : '') + (multi ? eol : ''));
     }
 
-    function mergeObject(parent, a, b, c) {
+    function mergeObject(parent, a, b, c, baseline) {
         const remove = new Set(), add = [];
         for (const key of keys(a, b)) {
             const before = a?.fields.get(key), ours = b.fields.get(key), theirs = c.fields.get(key);
@@ -231,7 +261,7 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             const name = label(parent, key);
             const atomic = file === 'plugins.js' && !parent || file === 'events.js' && parent === 'commonEvent';
             if (!atomic && (!before || before.fields) && ours?.fields && theirs?.fields) {
-                mergeObject(name, before, ours, theirs);
+                mergeObject(name, before, ours, theirs, baseline?.[key]);
                 continue;
             }
             if (!parent && base.floor && layer.test(key) && !resized &&
@@ -246,7 +276,9 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             if (!same(before, theirs) && (!useLocal || protectedList)) {
                 structuralConflict ||= protectedList;
                 details.push({path:name, local:raw(ours), disk:raw(theirs)});
-                continue;
+                if (!preview) continue;
+                if (before) baseline[key] = plain(before);
+                else delete baseline[key];
             }
             if (!ours) remove.add(key);
             else if (!theirs) add.push(raw(ours.prop));
@@ -256,8 +288,9 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         changeKeys(c, remove, add);
     }
 
-    mergeObject('', base.root, local.root, disk.root);
-    if (details.length) return result(diskText, !structuralConflict);
+    if (preview) nextBase = plain(disk.root);
+    mergeObject('', base.root, local.root, disk.root, nextBase);
+    if (details.length && !preview) return result(diskText, !structuralConflict);
     let text = '', offset = 0;
     for (const edit of edits.sort((a,b) => a.start - b.start)) {
         if (edit.start < offset) invalid('修改范围重叠');
@@ -265,6 +298,6 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         offset = edit.end;
     }
     text += diskText.slice(offset);
-    if (edits.length) read(text, base.target);
-    return result(text);
+    const merged = edits.length ? read(text, base.target) : disk;
+    return finish(text, merged.root);
 }

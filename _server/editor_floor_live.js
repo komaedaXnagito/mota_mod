@@ -1,3 +1,32 @@
+// 楼层管理和文件热更新共用。引擎从 core.floors 解析宽高和图块，
+// 先在临时楼层上构建地图，解析失败时保留原视图。
+function prepareWorkshopFloor(floor) {
+    const id = floor.floorId, old = core.floors[id];
+    core.floors[id] = floor;
+    try {
+        core.maps._initFloors(id);
+        return {floor, map:core.maps.loadFloor(id)};
+    } finally {
+        if (old) core.floors[id] = old;
+        else delete core.floors[id];
+    }
+}
+
+function clearWorkshopFloorCache(id) {
+    for (const key of ['mapBlockObjs', ...editor.dom.canvas.map(name => name + 'maps')])
+        delete core.status[key]?.[id];
+}
+
+function publishWorkshopFloor({floor, map}) {
+    const id = floor.floorId;
+    clearWorkshopFloorCache(id);
+    if (main.floors !== core.floors) main.floors[id] = core.clone(floor);
+    core.floors[id] = floor;
+    core.status.maps[id] = map;
+    core.initStatus.maps[id] = core.clone(map);
+    editor.addUsedFlags(JSON.stringify(floor));
+}
+
 // 仅在新版编辑器启动后安装。楼层文件、全塔配置都保存成功后才切换运行中的地图。
 function installLiveFloors(hooks) {
     'use strict';
@@ -91,42 +120,17 @@ function installLiveFloors(hooks) {
         });
     }
 
-    // 引擎通过 core.floors[id] 解析宽高和图块。预先生成运行时地图，不污染原楼层。
-    function prepare(floor) {
-        const id = floor.floorId, old = core.floors[id];
-        core.floors[id] = floor;
-        try {
-            core.maps._initFloors(id);
-            return {floor, map: core.maps.loadFloor(id)};
-        } finally {
-            if (old) core.floors[id] = old;
-            else delete core.floors[id];
-        }
-    }
-
     function publish(ids, prepared, preferred, keepPanel = false) {
         const removed = core.floorIds.filter(id => !ids.includes(id));
-        const caches = ['mapBlockObjs', ...editor.dom.canvas.map(name => name + 'maps')];
-        for (const id of removed.concat(prepared.map(item => item.floor.floorId))) {
-            for (const cache of caches) {
-                if (core.status[cache]) delete core.status[cache][id];
-            }
-        }
         for (const id of removed) {
+            clearWorkshopFloorCache(id);
             delete main.floors[id];
             delete core.floors[id];
             delete core.status.maps[id];
             delete core.initStatus.maps[id];
             delete editor.viewportLoc[id];
         }
-        for (const {floor, map} of prepared) {
-            const id = floor.floorId;
-            if (main.floors !== core.floors) main.floors[id] = core.clone(floor);
-            core.floors[id] = floor;
-            core.status.maps[id] = map;
-            core.initStatus.maps[id] = core.clone(map);
-            editor.addUsedFlags(JSON.stringify(floor));
-        }
+        prepared.forEach(publishWorkshopFloor);
         // Blockly 及下拉选项可能保留旧数组的引用，原位同步。
         core.floorIds.splice(0, core.floorIds.length, ...ids);
         main.floorIds = core.floorIds;
@@ -195,7 +199,7 @@ function installLiveFloors(hooks) {
         }
         const floors = await Promise.all(missing.map(readFloor));
         if (options.floor) floors.push(options.floor);
-        const prepared = floors.map(prepare);
+        const prepared = floors.map(prepareWorkshopFloor);
         const actions = options.actions || [['change', listPath, ids]];
         if (!ids.includes(data.firstData.floorId) && !actions.some(action => action[1] === firstPath)) {
             const start = core.floors[preferred] || floors.find(floor => floor.floorId === preferred);
@@ -266,7 +270,7 @@ function installLiveFloors(hooks) {
 
     async function resize({floor, spawn}, dx, dy) {
         const old = editor.currentFloorData;
-        const ready = prepare(floor);
+        const ready = prepareWorkshopFloor(floor);
         const changes = spawn ? spawnChanges(floor, spawn) : [];
         await saveFloor(floor);
         if (changes.length) {

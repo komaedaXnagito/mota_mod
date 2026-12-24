@@ -22,6 +22,8 @@ test('从源码站点下载，带齐离线资源、内嵌脚本和空设置，�
     assert.match(text(parts.get('安装说明.txt')), /双击打开/);
     const html = text(parts.get('editor-modern.html'));
     assert.match(html,/function installWorkshopWriteGuard/);
+    assert.match(html,/function createWorkshopFloorWatcher/);
+    assert.match(html,/function installWorkshopFloorReload/);
     assert.match(html,/function installWorkshopPlay/);
     assert.match(html,/function installWorkshopDownload/);
     assert.match(html,/function installWorkshopAssetLayout/);

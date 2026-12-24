@@ -79,7 +79,7 @@ function installWorkshopSaves() {
     const {baselines, rememberFloor} = workshopProjectVersions(editor, core, window);
     const markFailed = preserveWorkshopFloorEdits(editor);
     const dialog = $('saveConflict'), key = $('conflictKey'), notice = $('fileSaveNotice');
-    let timer, noticePath;
+    let timer, noticePath, invalidate;
     function inform(path, message, error = false) {
         if (!error && !notice.hidden && noticePath !== path && notice.classList.contains('problem')) return;
         noticePath = path;
@@ -160,9 +160,15 @@ function installWorkshopSaves() {
                 markFailed();
             inform(info.path, info.message, true);
         },
-        onSaved(path) { if (noticePath === path) notice.hidden = true; },
+        onSaved(path) {
+            if (noticePath === path) notice.hidden = true;
+            const floor = /^project\/floors\/([^/]+)\.js$/i.exec(path);
+            if (floor) invalidate?.(floor[1]);
+        },
         onMerged(path) {
-            inform(path, path + ' 已合并其他修改。本页保留当前视图，重新打开工程可查看完整内容。');
+            const next = path.startsWith('project/floors/') ? '正在同步地图。' :
+                '本页保留当前视图，重新打开工程可查看完整内容。';
+            inform(path, path + ' 已合并其他修改。' + next);
         }
     });
     window.addEventListener('beforeunload', e => {
@@ -170,5 +176,6 @@ function installWorkshopSaves() {
         e.preventDefault();
         e.returnValue = '';
     });
-    return {rememberFloor};
+    return {rememberFloor, baselines, inform, get busy() { return guard.busy; },
+        onFloorSaved(listener) { invalidate = listener; }};
 }

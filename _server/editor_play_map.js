@@ -1,10 +1,28 @@
+// 磁盘热更新和试玩共用同一份视图。画笔和撤销先改 editor.map 等数组，
+// 保存时才写回 currentFloorData。切层后展开的全零图层仍等同于 []。
+function workshopFloorSnapshot(editor, core, id) {
+    const floor = {...core.floors[id]};
+    if (id === editor.currentFloorId) {
+        for (const key of editor.dom.maps)
+            floor[key] = editor[key].map(row => row.map(tile => tile?.idnum ?? tile ?? 0));
+    }
+    floor.autoEvent ??= {};
+    for (const layer of editor.dom.canvas) {
+        const key = layer + 'map';
+        if (!floor[key]?.some(row => row.some(Boolean))) floor[key] = [];
+    }
+    return floor;
+}
+
 // 只更新试玩窗口的数据。基线来自上一次编辑器快照，不能用游戏地图代替，
 // 否则每次画图都会把已经捡走的物品、打掉的怪物和打开的门复原。
 function createPlayMapSync(editor, core, gameWindow) {
     'use strict';
     const game = gameWindow.core;
     const baseline = new Map();
-    let lastFloor = editor.currentFloorId;
+    // 外部文件可以更新任意楼层。暂停或等候事件期间累计楼层 ID，恢复后只读最新快照。
+    const external = new Set();
+    let lastFloor = editor.currentFloorId, resized = [];
     // 单项或批量编辑保存成功后，工坊会用一份新表刷新显伤预览。
     // 仅比较刷新过的表，避免每次画图都扫描所有怪物和道具。
     const tables = {enemys:core.material?.enemys, items:core.material?.items};
@@ -41,23 +59,6 @@ function createPlayMapSync(editor, core, gameWindow) {
         }
         if (changed) game.status.number2Block = new gameWindow.Object();
         return changed;
-    }
-
-    function snapshot(id) {
-        const floor = {...core.floors[id]};
-        // 画笔和撤销先改 editor.map 等数组，保存时才写回 currentFloorData。
-        if (id === editor.currentFloorId) {
-            for (const key of editor.dom.maps) {
-                floor[key] = editor[key].map(row => row.map(tile => tile?.idnum ?? tile ?? 0));
-            }
-        }
-        // 切层时编辑器会补齐空的自动事件表，并把空图层展开为整张 0。
-        floor.autoEvent ??= {};
-        for (const layer of editor.dom.canvas) {
-            const key = layer + 'map';
-            if (!floor[key]?.some(row => row.some(Boolean))) floor[key] = [];
-        }
-        return JSON.stringify(floor);
     }
 
     function changedBlocks(prev, next) {
@@ -151,10 +152,23 @@ function createPlayMapSync(editor, core, gameWindow) {
         if (checkOnly && reordered) return true;
         if (!initial && reordered && game.floorIds.some(id => !core.floorIds.includes(id)))
             throw Error('已删除或重命名楼层，请重新开始试玩');
-        const ids = all || reordered ? core.floorIds : new Set([lastFloor, editor.currentFloorId]);
-        const edits = [], autoEvents = new Set();
+        const ids = all || reordered ? core.floorIds : new Set([lastFloor, editor.currentFloorId, ...external, ...resized]);
+        const edits = [], autoEvents = new Set(), skipped = [];
         for (const id of ids) {
-            const text = snapshot(id), before = baseline.get(id);
+            if (!core.floors[id] && !core.floorIds.includes(id)) continue;
+            const before = baseline.get(id);
+            if (!initial && before) {
+                // 显隐、透明度等进度用 y * width + x 编号。保留旧尺寸和旧地图，其他层仍可同步。
+                const old = game.floors[id], next = core.floors[id];
+                const incompatible = old.width !== next.width || old.height !== next.height;
+                // 只在尺寸失配或恢复时更新提示，不让每次选点都触发一次失败的同步。
+                if (checkOnly && incompatible !== resized.includes(id)) return true;
+                if (incompatible) {
+                    skipped.push(id);
+                    continue;
+                }
+            }
+            const text = JSON.stringify(workshopFloorSnapshot(editor, core, id));
             if (!initial && text === before) continue;
             // 游戏大量使用 instanceof Array / Object，需在 iframe 内创建数据。
             const floor = gameWindow.JSON.parse(text);
@@ -163,13 +177,15 @@ function createPlayMapSync(editor, core, gameWindow) {
             // 仅在快照文本不同时做结构比较，忽略这两类无实际效果的变化。
             if (prev && game.same(prev, floor)) continue;
             if (checkOnly) return true;
-            if (prev && (prev.width !== floor.width || prev.height !== floor.height))
-                throw Error(id + ' 的尺寸已变化，请重新开始试玩');
             edits.push({id, floor, prev, text});
         }
 
         // 查询不能推进楼层或图块表基线，否则暂停期间的修改会被提前消费。
-        if (checkOnly) return updateTables(true);
+        if (checkOnly) {
+            // 所有被通知的楼层均与基线一致（例如暂停后又撤销）。
+            external.clear();
+            return updateTables(true);
+        }
         if (reordered) game.floorIds.splice(0, game.floorIds.length, ...core.floorIds);
         for (const {id, floor, prev, text} of edits) {
             const map = prev && game.status.maps[id];
@@ -207,11 +223,16 @@ function createPlayMapSync(editor, core, gameWindow) {
             game.updateStatusBar();
         } else if (dataChanged) game.updateStatusBar();
         else if (!initial && autoEvents.size) game.checkAutoEvents();
+        external.clear();
+        resized = skipped;
+        if (resized.length)
+            throw Object.assign(Error(resized.join('、') + ' 的尺寸已变化，请重新开始试玩'), {resized});
         return edits.length;
     }
 
     return {
         prepare: () => sync(true, {initial:true}),
+        floorChanged(id) { external.add(id); },
         apply: (all = false) => sync(all),
         hasChanges: (all = false) => sync(all, {checkOnly:true})
     };

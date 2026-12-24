@@ -194,12 +194,18 @@ function installWorkshopPlay(hooks) {
         s.pending = false;
         try {
             s.maps.apply(s.all);
-            s.all = false;
-            s.syncError = '';
+            s.resizeError = null;
         } catch (err) {
-            console.error(err);
-            s.syncError = err.message;
+            if (!err.resized) {
+                console.error(err);
+                s.syncError = err.message;
+                return;
+            }
+            // 只限制无法映射到本局坐标的楼层，仍可在其余楼层同步、定位和传送。
+            s.resizeError = err;
         }
+        s.all = false;
+        s.syncError = '';
     }
 
     function tick() {
@@ -222,7 +228,7 @@ function installWorkshopPlay(hooks) {
                 const {x, y} = hero.loc;
                 const text = floorId + '  (' + x + ', ' + y + ')';
                 if (locate.lastElementChild.textContent !== text) locate.lastElementChild.textContent = text;
-                marker.hidden = floorId !== editor.currentFloorId || !!s.syncError;
+                marker.hidden = floorId !== editor.currentFloorId || !!s.syncError || !!s.resizeError?.resized.includes(floorId);
                 marker.style.left = 'calc(' + x + ' * var(--cell))';
                 marker.style.top = 'calc(' + y + ' * var(--cell))';
             } else {
@@ -280,7 +286,7 @@ function installWorkshopPlay(hooks) {
         if (!session) return launch(target);
         show(true);
         tick();
-        if (!session.game || session.syncError) return;
+        if (!session.game || session.syncError || session.resizeError?.resized.includes(target.floorId)) return;
         const moved = modify(game => {
             const {x,y,floorId} = target;
             const map = game.status.maps[floorId];
@@ -387,6 +393,18 @@ function installWorkshopPlay(hooks) {
     };
     grip.onlostpointercapture = () => grip.classList.remove('dragging');
     grip.ondblclick = () => studio.style.removeProperty('--playSize');
+    return {
+        getFloorId() {
+            const status = session?.game?.status;
+            if (status?.played && !status.gameOver) return status.floorId;
+        },
+        floorChanged(id) {
+            // prepare() 首次装载时会读取所有楼层。此后即使未重绘当前编辑地图也要通知试玩。
+            if (!session?.maps) return;
+            session.maps.floorChanged(id);
+            checkChanges(session);
+        }
+    };
 }
 
 // 文件落盘、地图同步和调试操作各有自己的完成时机，只有全部完成才显示绿勾。
@@ -412,6 +430,7 @@ function describePlaySync(s, auto) {
         if (s.actions.length) reason += ' · ' + s.actions.length + ' 项调试操作';
         return ['pending','待同步',reason];
     }
+    if (s.resizeError) return ['error','部分未同步',s.resizeError.message];
     if (idle) return ['idle',status.gameOver ? '本局已结束' : '等待开始游戏',''];
     return ['ok','已同步',auto ? '' : '自动同步已暂停'];
 }
