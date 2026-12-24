@@ -171,6 +171,23 @@ editor_blockly = function () {
         editor_blockly.hide();
     }
 
+    // 生成器只在 x、y 都有值时才写入 loc。避免把只填了一半的坐标静默存成原地传送。
+    editor_blockly.checkStairInput = function (workspace) {
+        var blocks = workspace.getAllBlocks(false);
+        for (var i = 0; i < blocks.length; i++) {
+            var block = blocks[i];
+            if (block.type !== 'changeFloor_m' && block.type !== 'changeFloor_s') continue;
+            if (!block.isEnabled() || block.getInheritedDisabled()) continue;
+            if (block.getFieldValue('Stair_List_0') === 'loc') {
+                var x = block.getFieldValue('PosString_0'), y = block.getFieldValue('PosString_1');
+                if (!!x !== !!y) return '楼梯或传送门的落点需要同时填写 x 和 y，也可以双击积木选点。';
+            }
+            if (block.type === 'changeFloor_m' && block.getFieldValue('Floor_List_0') === 'floorId' &&
+                block.getFieldValue('IdString_0') === 'MTx' && core.floorIds.indexOf('MTx') < 0)
+                return '请把 MTx 换成目标楼层 ID，或选择前一楼、后一楼、当前楼。';
+        }
+    }
+
     editor_blockly.confirm = function (keep) {
         if (!editor_blockly.id) {
             editor_blockly.id = '';
@@ -192,6 +209,8 @@ editor_blockly = function () {
             return;
           }
         }
+        var stairError = editor_blockly.checkStairInput(editor_blockly.workspace);
+        if (stairError) return alert(stairError);
         var setvalue = function (value) {
             var thisTr = document.getElementById(editor_blockly.id);
             var input = thisTr.children[2].children[0].children[0];
@@ -548,6 +567,16 @@ editor_blockly = function () {
         if (xv != null) x = xv;
         if (yv != null) y = yv;
         if (arr[2] != null) floorId = block.getFieldValue(arr[2]) || floorId;
+        if (block.type === 'changeFloor_m' || block.type === 'changeFloor_s') {
+            // 相对楼层的 ID 框里可能仍是 MTx。按实际传送规则打开选点地图。
+            var mode = block.getFieldValue('Floor_List_0'), stair = block.getFieldValue('Stair_List_0');
+            var target = core.events._changeFloor_getInfo(mode === 'floorId' ? floorId : mode,
+                stair === 'loc' ? null : stair, {x:pos.x, y:pos.y});
+            if (target) {
+                floorId = target.floorId;
+                if (stair !== 'loc') { x = target.heroLoc.x; y = target.heroLoc.y; }
+            }
+        }
 
         editor.uievent.selectPoint(floorId, x, y, false, function (fv, xv, yv) {
             if (!arr) return;
@@ -1021,6 +1050,20 @@ Blockly.FieldColour.prototype.initView = function() {
         this.clickTarget_ = this.sourceBlock_.getSvgRoot();
     }
 };
+
+// 楼梯积木的下拉框决定哪些输入会写入文件。在 Blockly 当前输入的撤销组内
+// 同步切换模式，覆盖手输、粘贴和补全。反序列化和撤销时沿用积木原来的模式。
+(function () {
+    var update = Blockly.FieldTextInput.prototype.doValueUpdate_;
+    Blockly.FieldTextInput.prototype.doValueUpdate_ = function (value) {
+        update.call(this, value);
+        var block = this.sourceBlock_;
+        if (!block || (block.type !== 'changeFloor_m' && block.type !== 'changeFloor_s') ||
+            value == null || value === '' || block.isInFlyout || !Blockly.Events.isEnabled() || Blockly.Events.recordUndo === false) return;
+        if (this.name === 'IdString_0') block.setFieldValue('floorId', 'Floor_List_0');
+        if (this.name === 'PosString_0' || this.name === 'PosString_1') block.setFieldValue('loc', 'Stair_List_0');
+    };
+})();
 
 Blockly.FieldTextInput.prototype.showInlineEditor_ = function(quietInput) {
     Blockly.WidgetDiv.show(

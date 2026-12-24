@@ -273,6 +273,10 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
         patch(at, at, body.replace(/\r\n?|\n/g, eol) + (trailing ? ',' : '') + (multi ? eol : ''));
     }
 
+    // loc 与 stair 是同一落点的两种写法，不能把两页分别设置的坐标和楼梯拼在一起。
+    function differentLanding(a, b) {
+        return ['loc','stair'].some(key => !same(a?.fields?.get(key), b?.fields?.get(key)));
+    }
     function mergeObject(parent, a, b, c, baseline) {
         const remove = new Set(), add = [];
         for (const key of keys(a, b)) {
@@ -283,7 +287,9 @@ function mergeWorkshopFile(path, baseText, localText, diskText, parser, options)
             }
             if (same(before, ours) || same(ours, theirs)) continue;
             const name = label(parent, key);
-            const atomic = file === 'plugins.js' && !parent || file === 'events.js' && parent === 'commonEvent';
+            const atomic = file === 'plugins.js' && !parent || file === 'events.js' && parent === 'commonEvent' ||
+                base.floor && parent === 'changeFloor' && differentLanding(before, ours) &&
+                differentLanding(before, theirs) && differentLanding(ours, theirs);
             if (!atomic && (!before || before.fields) && ours?.fields && theirs?.fields) {
                 mergeObject(name, before, ours, theirs, baseline?.[key]);
                 continue;

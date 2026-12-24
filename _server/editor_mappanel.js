@@ -362,14 +362,16 @@ editor_mappanel_wrapper = function (editor) {
                 } 
                 for (var ii = 0; ii < editor.uivalues.stepPostfix.length; ii++) {
                     var currx = editor.uivalues.stepPostfix[ii].x, curry = editor.uivalues.stepPostfix[ii].y;
+                    var previousTile = editor[editor.layerMod][curry][currx];
                     editor[editor.layerMod][curry][currx] = editor.info;
-                    // 检查上下楼梯绑定
-                    if (editor.layerMod == 'map' && editor.info && editor.info.id == 'upFloor') {
-                        editor.currentFloorData.changeFloor[currx+","+curry] = { "floorId": ":next", "stair": "downFloor" };
-                    }
-                    if (editor.layerMod == 'map' && editor.info && editor.info.id == 'downFloor') {
-                        editor.currentFloorData.changeFloor[currx+","+curry] = { "floorId": ":before", "stair": "upFloor" };
-                    }
+                    // 重画同一楼梯保留自定义落点。新放置或切换上下楼梯时仍自动绑定。
+                    if (editor.layerMod !== 'map' || !editor.info) continue;
+                    var id = editor.info.id, loc = currx + ',' + curry;
+                    if (previousTile && previousTile.id === id && editor.currentFloorData.changeFloor[loc]) continue;
+                    if (id === 'upFloor')
+                        editor.currentFloorData.changeFloor[loc] = { "floorId": ":next", "stair": "downFloor" };
+                    if (id === 'downFloor')
+                        editor.currentFloorData.changeFloor[loc] = { "floorId": ":before", "stair": "upFloor" };
                 }
                     
             }

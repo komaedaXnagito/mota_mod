@@ -164,6 +164,14 @@ test('主图层同格冲突采用 x,y 坐标，覆盖时保留其他格子与注
     assert.equal(resolved.text, disk.replace('7, 9','7, 3').replace('4,5','4,6').replace('磁盘','本地'));
 });
 
+test('同一落点不能合并出 loc 和 stair 两种目标，独立修改动画时间仍可合并', () => {
+    const make = target => ({map:[[88]],changeFloor:{'0,0':{floorId:'MT1',...target}}});
+    const base = make({}), local = make({loc:[0,5]}), disk = make({stair:'upFloor'});
+    assert.deepEqual([...patchFloor(base,local,disk).conflicts],['changeFloor[0,0]']);
+    assert.deepEqual(value(patchFloor(base,local,disk,{useLocal:true}).text),local);
+    assert.deepEqual(value(patchFloor(base,local,make({time:0})).text),make({loc:[0,5],time:0}));
+});
+
 test('另一页清空背景后继续添加新图块，不能复活已删除的图块', () => {
     const base = {map:[[1,2]],bgmap:[[1,0]]}, local = {...base,bgmap:[[1,3]]}, disk = {...base,bgmap:[]};
     assert.deepEqual(value(patchFloor(base,local,disk).text).bgmap, [[0,3]]);

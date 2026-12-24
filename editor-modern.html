@@ -3138,6 +3138,8 @@ function propertyPanels() {
         if(roots.length>1) throw Error('请将游离的积木接回事件，只能有一个入口');
         if(!roots.length) return '[]';
         if(!['common_m','commonEvent_m'].includes(roots[0].type)) throw Error('请使用公共事件入口');
+        const stairError=editor_blockly.checkStairInput(ws);
+        if(stairError) throw Error(stairError);
         return Blockly.JavaScript.workspaceToCode(ws);
     }
     function syncBlocks(s) {
@@ -3710,7 +3712,9 @@ function propertyPanels() {
         if(f.key==='changeFloor') {
             const id=v.floorId;
             const dest=({'before':'上一层','next':'下一层',':before':'上一层',':next':'下一层',':now':'本层'})[id]||id||'本层';
-            return dest+(v.loc?' · '+v.loc.join(', '):'');
+            const landing=({upFloor:'上楼梯',downFloor:'下楼梯',flyPoint:'楼传落点',':now':'保持不变',
+                ':symmetry':'中心对称点',':symmetry_x':'x 对称点',':symmetry_y':'y 对称点'})[v.stair]||v.stair;
+            return dest+' · '+(landing||(v.loc?v.loc.join(', '):'保持不变'));
         }
         if(f.key==='doorInfo'&&v.keys) return Object.entries(v.keys).map(([k,n])=>(core.material.items[k]?.name||k)+' × '+n).join('、')||'无需钥匙';
         if(f.key==='images'&&Array.isArray(v)) return v.length+' 张贴图';
